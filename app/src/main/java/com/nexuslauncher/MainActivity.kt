@@ -834,7 +834,7 @@ private fun SettingsScreen() {
             }
         }
         Text(
-            "Armor HUD is registered as the first extension example. The official Minecraft Android app does not expose armor/player telemetry or an external in-game overlay API, so the HUD stays inactive until a compatible runtime bridge is added.",
+            "Nexus BDMods can define custom dimensions and advanced danger profiles. In-game activation, environment changes and hazards remain unavailable until a compatible runtime adapter reports support.",
             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Text("ACCOUNT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
