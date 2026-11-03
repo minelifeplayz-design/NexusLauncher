@@ -35,6 +35,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,7 +72,7 @@ private fun NexusTheme(content: @Composable () -> Unit) {
     ), content = content)
 }
 
-private enum class Tab(val title: String) { Home("Home"), Versions("Versions"), Mods("Mods"), Settings("Settings") }
+private enum class Tab(val title: String) { Home("Home"), Versions("Versions"), Mods("Mods"), Builder("Build"), Settings("Settings") }
 
 @Composable
 private fun NexusApp() {
@@ -102,6 +105,7 @@ private fun NexusApp() {
                     Tab.Home -> Icons.Default.Home
                     Tab.Versions -> Icons.Default.Layers
                     Tab.Mods -> Icons.Default.Extension
+                    Tab.Builder -> Icons.Default.Build
                     Tab.Settings -> Icons.Default.Settings
                 }
                 NavigationBarItem(selected = tab == item, onClick = { tab = item },
@@ -123,6 +127,7 @@ private fun NexusApp() {
                     tab = Tab.Mods
                 })
                 Tab.Mods -> ModsScreen(targetVersion = modTargetVersion, targetMode = modTargetMode)
+                Tab.Builder -> BuilderScreen()
                 Tab.Settings -> SettingsScreen()
             }
         }
@@ -794,6 +799,238 @@ private fun ModsScreen(targetVersion: String?, targetMode: String) {
                 }
             )
         }
+    }
+}
+
+
+
+
+@Composable
+private fun BuilderScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var projectRoot by remember { mutableStateOf<File?>(null) }
+    var projectSummary by remember { mutableStateOf<BdModProjectCompiler.ProjectSummary?>(null) }
+    var buildReport by remember { mutableStateOf<BdModProjectCompiler.BuildReport?>(null) }
+    var pendingExport by remember { mutableStateOf<File?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Create a starter project or import a folder from your file manager.") }
+
+    val importProject = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                status = "Importing project folder…"
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val target = File(context.filesDir, "bdmod-projects/import-" + System.currentTimeMillis())
+                        BdModProjectCompiler.importProjectTree(context, uri, target)
+                        target to BdModProjectCompiler.inspectProject(target)
+                    }
+                }
+                result.onSuccess { (root, summary) ->
+                    projectRoot = root
+                    projectSummary = summary
+                    buildReport = null
+                    status = "Project imported into Nexus's private workspace."
+                }.onFailure { error ->
+                    status = error.message ?: "Project import failed."
+                }
+                busy = false
+            }
+        }
+    }
+
+    val exportPackage = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.nexus.bdmod")
+    ) { uri ->
+        val artifact = pendingExport
+        if (uri != null && artifact != null && artifact.isFile) {
+            scope.launch {
+                busy = true
+                status = "Exporting .bdmod package…"
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri, "w")
+                            ?: error("Android could not open the selected export destination.")
+                        output.use { destination ->
+                            artifact.inputStream().use { source -> source.copyTo(destination) }
+                        }
+                    }
+                }
+                status = if (result.isSuccess) "Export complete: " + artifact.name
+                    else result.exceptionOrNull()?.message ?: "Export failed."
+                busy = false
+            }
+        }
+    }
+
+    Page {
+        Header("Create mods anywhere")
+        Title("Mod Builder")
+        Text(
+            "Build a unified .bdmod directly on your phone. Projects are ordinary folders: edit them with a file manager or any code editor, then import and build them here.",
+            color = Muted, fontSize = 13.sp, lineHeight = 19.sp
+        )
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface1).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("PROJECT WORKSPACE", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Button(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        status = "Creating starter project…"
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                val parent = File(context.filesDir, "bdmod-projects")
+                                check(parent.isDirectory || parent.mkdirs()) { "Could not create project workspace." }
+                                val root = BdModProjectCompiler.createStarterProject(parent)
+                                root to BdModProjectCompiler.inspectProject(root)
+                            }
+                        }
+                        result.onSuccess { (root, summary) ->
+                            projectRoot = root
+                            projectSummary = summary
+                            buildReport = null
+                            status = "Starter project created. You can edit its files with any file manager or code editor."
+                        }.onFailure { error -> status = error.message ?: "Could not create project." }
+                        busy = false
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Red)
+            ) {
+                Icon(Icons.Default.CreateNewFolder, null); Spacer(Modifier.width(8.dp)); Text("Create starter project")
+            }
+            OutlinedButton(
+                onClick = { importProject.launch(null) },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("Import project folder")
+            }
+            Text(
+                "Import copies the selected folder into Nexus's private workspace. Your original files are left untouched.",
+                color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+        }
+
+        projectSummary?.let { summary ->
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface1).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("CURRENT PROJECT", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text(summary.name, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text(summary.id + "  •  v" + summary.version, color = Muted, fontSize = 11.sp)
+                Text(summary.description, color = Muted, fontSize = 12.sp)
+                Text(summary.fileCount.toString() + " files  •  " + (summary.totalBytes / 1024L) + " KB", color = Muted, fontSize = 11.sp)
+                Text("Detected languages", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                summary.languages.forEach { language ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(language.language.displayName + "  ·  " + language.fileCount + " file(s)", modifier = Modifier.weight(1f), fontSize = 12.sp)
+                        Text(
+                            when (language.disposition) {
+                                BdModProjectCompiler.BuildDisposition.INCLUDED_AS_SOURCE -> "SOURCE"
+                                BdModProjectCompiler.BuildDisposition.COMPILER_ADAPTER_USED -> "TOOLCHAIN"
+                                BdModProjectCompiler.BuildDisposition.TOOLCHAIN_MISSING -> "NEEDS TOOLCHAIN"
+                            },
+                            color = if (language.disposition == BdModProjectCompiler.BuildDisposition.TOOLCHAIN_MISSING) Red else Muted,
+                            fontSize = 9.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Button(
+                    onClick = {
+                        val root = projectRoot ?: return@Button
+                        scope.launch {
+                            busy = true
+                            status = "Building and validating .bdmod…"
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    val outputDirectory = File(context.filesDir, "bdmod-builds")
+                                    check(outputDirectory.isDirectory || outputDirectory.mkdirs())
+                                    val safeId = summary.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                    val safeVersion = summary.version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                    BdModProjectCompiler.build(
+                                        root,
+                                        File(outputDirectory, safeId + "-" + safeVersion + ".bdmod"),
+                                        context
+                                    )
+                                }
+                            }
+                            result.onSuccess { report ->
+                                buildReport = report
+                                status = "Build succeeded. The .bdmod archive passed package validation."
+                            }.onFailure { error ->
+                                status = error.message ?: "Build failed."
+                                buildReport = null
+                            }
+                            busy = false
+                        }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Red)
+                ) {
+                    Icon(Icons.Default.Build, null); Spacer(Modifier.width(8.dp)); Text("Build and validate .bdmod")
+                }
+            }
+        }
+
+        buildReport?.let { report ->
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface1).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("BUILD OUTPUT", color = Color(0xFF66D19E), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text(report.artifact.name, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    report.fileCount.toString() + " packaged files  •  " +
+                        (report.artifact.length() / 1024L) + " KB  •  SHA-256 " + report.sha256.take(16) + "…",
+                    color = Muted, fontSize = 10.sp
+                )
+                report.languages.forEach { language ->
+                    val state = when (language.disposition) {
+                        BdModProjectCompiler.BuildDisposition.INCLUDED_AS_SOURCE -> "Included as source"
+                        BdModProjectCompiler.BuildDisposition.COMPILER_ADAPTER_USED -> "Compiler adapter used"
+                        BdModProjectCompiler.BuildDisposition.TOOLCHAIN_MISSING -> "Compiler not installed"
+                    }
+                    Text(language.language.displayName + ": " + state, color = Muted, fontSize = 11.sp)
+                }
+                report.warnings.forEach { warning ->
+                    Text("⚠ " + warning, color = Red, fontSize = 11.sp, lineHeight = 16.sp)
+                }
+                OutlinedButton(
+                    onClick = {
+                        pendingExport = report.artifact
+                        exportPackage.launch(report.artifact.name)
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.FileDownload, null); Spacer(Modifier.width(8.dp)); Text("Export .bdmod")
+                }
+            }
+        }
+
+        Text(
+            status,
+            color = if (status.contains("failed", true) || status.contains("missing", true)) Red else Muted,
+            fontSize = 12.sp, lineHeight = 17.sp
+        )
+        Text("LANGUAGE TOOLCHAINS", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        Text(
+            "The package builder can bundle JavaScript, GLSL, JSON and other project sources. TypeScript, Java, Kotlin, C/C++, C# and Rust require compatible compiler adapters. No native compiler is claimed as bundled in this launcher build; missing toolchains are reported instead of pretending source was compiled.",
+            color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
+        Text(
+            "Compiled native extensions are not yet executable through the Bedrock runtime. The current package validator intentionally blocks native binary payloads until a trusted, ABI-aware runtime loader is implemented.",
+            color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
     }
 }
 
