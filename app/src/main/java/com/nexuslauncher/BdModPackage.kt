@@ -2,8 +2,10 @@ package com.nexuslauncher
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
@@ -20,7 +22,9 @@ object BdModPackage {
     const val MAX_ARCHIVE_BYTES = 128L * 1024L * 1024L
     const val MAX_EXPANDED_BYTES = 256L * 1024L * 1024L
     const val MAX_ENTRIES = 4096
+    const val MAX_DIMENSIONS = 64
     private const val MAX_INDEX_BYTES = 256 * 1024
+    private const val MAX_DIMENSION_DEFINITION_BYTES = 128 * 1024
 
     data class Descriptor(
         val id: String,
@@ -29,7 +33,8 @@ object BdModPackage {
         val description: String,
         val entrypoint: String?,
         val capabilities: List<String>,
-        val fileCount: Int
+        val fileCount: Int,
+        val dimensionIds: List<String> = emptyList()
     )
 
     fun inspect(file: File): Descriptor {
@@ -63,6 +68,25 @@ object BdModPackage {
                 }
             }
 
+            // Dimension declarations live in the single unified mod root under data/dimensions/.
+            // They are parsed during inspection so malformed or duplicate dimensions never reach staging.
+            val dimensionEntries = entries.filter {
+                !it.isDirectory && normalizeEntryName(it).startsWith("data/dimensions/")
+            }
+            require(dimensionEntries.size <= MAX_DIMENSIONS) { "A BDMod can define at most 64 dimensions." }
+            val dimensionIds = dimensionEntries.map { entry ->
+                val path = normalizeEntryName(entry)
+                require(path.endsWith(".json", ignoreCase = true)) {
+                    "Files under data/dimensions/ must be JSON definitions."
+                }
+                require(entry.size == -1L || entry.size in 1..MAX_DIMENSION_DEFINITION_BYTES.toLong()) {
+                    "Dimension definition exceeds 128 KB or is empty."
+                }
+                val source = zip.getInputStream(entry).use { readLimitedUtf8(it, MAX_DIMENSION_DEFINITION_BYTES) }
+                NexusDimensionDefinition.fromNexusJson(source).id.toString()
+            }
+            require(dimensionIds.distinct().size == dimensionIds.size) { "Duplicate dimension IDs in BDMod." }
+
             val indexEntry = zip.getEntry(INDEX_FILE)
                 ?: throw IllegalArgumentException("Missing $INDEX_FILE package index.")
             require(indexEntry.size in 0..MAX_INDEX_BYTES.toLong()) { "Package index is too large." }
@@ -95,7 +119,7 @@ object BdModPackage {
                 require(capability.matches(Regex("[a-z][a-z0-9._-]{0,63}"))) { "Invalid capability ID." }
                 capability
             }.distinct()
-            return Descriptor(id, name, version, description, entrypoint, capabilities, entries.count { !it.isDirectory })
+            return Descriptor(id, name, version, description, entrypoint, capabilities, entries.count { !it.isDirectory }, dimensionIds)
         }
     }
 
@@ -149,6 +173,20 @@ object BdModPackage {
             }
         }
         return descriptor
+    }
+
+    private fun readLimitedUtf8(input: InputStream, maxBytes: Int): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            total += read
+            require(total <= maxBytes) { "Dimension definition exceeds 128 KB." }
+            output.write(buffer, 0, read)
+        }
+        return String(output.toByteArray(), Charsets.UTF_8)
     }
 
     private fun normalizeRelativePath(value: String): String {
