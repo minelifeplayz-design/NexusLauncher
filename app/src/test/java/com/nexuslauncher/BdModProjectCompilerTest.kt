@@ -69,6 +69,22 @@ class BdModProjectCompilerTest {
     }
 
     @Test
+    fun sourceProjectCanBeExportedForExternalMobileEditing() {
+        val workspace = temporaryFolder.newFolder("workspace")
+        val project = BdModProjectCompiler.createStarterProject(workspace)
+        val archive = File(temporaryFolder.root, "exports/starter-source.zip")
+
+        BdModProjectCompiler.exportSourceProject(project, archive)
+
+        assertTrue(archive.isFile)
+        ZipFile(archive).use { zip ->
+            assertTrue(zip.getEntry("nexus.json") != null)
+            assertTrue(zip.getEntry("scripts/main.js") != null)
+            assertTrue(zip.getEntry(".bdmodignore") != null)
+        }
+    }
+
+    @Test
     fun projectManifestMustPointToAnExistingEntrypoint() {
         val workspace = temporaryFolder.newFolder("workspace")
         val project = BdModProjectCompiler.createStarterProject(workspace)
