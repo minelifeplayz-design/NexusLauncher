@@ -83,7 +83,14 @@ object BdModPackage {
                     "Dimension definition exceeds 128 KB or is empty."
                 }
                 val source = zip.getInputStream(entry).use { readLimitedUtf8(it, MAX_DIMENSION_DEFINITION_BYTES) }
-                NexusDimensionDefinition.fromNexusJson(source).id.toString()
+                val definition = NexusDimensionDefinition.fromNexusJson(source)
+                definition.populationEntrypoint?.let { scriptPath ->
+                    val scriptEntry = zip.getEntry(scriptPath)
+                    require(scriptEntry != null && !scriptEntry.isDirectory) {
+                        "Dimension population script '$scriptPath' is missing from the package."
+                    }
+                }
+                definition.id.toString()
             }
             require(dimensionIds.distinct().size == dimensionIds.size) { "Duplicate dimension IDs in BDMod." }
 
