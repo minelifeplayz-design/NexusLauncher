@@ -185,6 +185,8 @@ References:
 
 Advancement features are declarations, not runtime promises. The live adapter must expose and validate the concrete capabilities needed by each feature. A high advancement tier never implies increased survival difficulty.
 
+Advanced declarations map to explicit runtime requirements through `requiredRuntimeCapabilities()`. The runtime adapter can compare that set with its advertised capabilities using `missingCapabilities(dimension)`; if any are missing, the dimension must remain unsupported rather than partially pretending to provide the advanced systems.
+
 `NexusDimensionRegistry` stores validated declarations in the mod context. `NexusDimensionRuntimeAdapter` defines the boundary for a game-side implementation and has explicit capability identifiers for:
 
 - custom dimension registration, height, biome and clouds;
