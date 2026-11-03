@@ -29,6 +29,23 @@ Android-installed Minecraft package. It does **not** provide:
 The built-in Armor HUD module is registered as an extension example, but correctly
 reports unavailable until both `HUD_TELEMETRY` and `IN_GAME_OVERLAY` exist.
 
+## Runtime research reference
+
+The current technical reference is [LeviLaunchroid](https://github.com/LiteLDev/LeviLaunchroid)
+and its [Android Preloader SDK](https://github.com/LiteLDev/preloader-android).
+Its Android runtime is a complete launcher/game-loading pipeline, not a small
+Android library that can simply be added to this Compose app. The documented Android
+requirements include ARM64, Android 9/API 28+, an official Google Play Minecraft
+installation (currently 1.21.80 or later), and a native build toolchain with JDK 21+
+and Android NDK/CMake. Its native modules use the Preloader SDK and levipack
+packages; Nexus BDMods/BDRes files are not automatically compatible.
+
+This is the likely integration direction for real isolated APK launching and in-game
+native features, but it requires a separate, tested runtime integration project and
+a review of the upstream license/API. Do not copy the runtime into this app as an
+unverified dependency or claim that simple APK installation provides side-by-side
+version isolation.
+
 ## Future runtime integration boundary
 
 Add a dedicated adapter module for the chosen, legally distributable runtime/loader.
