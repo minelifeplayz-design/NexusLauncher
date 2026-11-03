@@ -449,6 +449,17 @@ private fun VersionsScreen(onOpenModLibrary: (String) -> Unit) {
                     ) {
                         Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(5.dp)); Text("Get APK")
                     }
+                    OutlinedButton(
+                        onClick = {
+                            selectedVersion = entry
+                            apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*"))
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(11.dp),
+                        enabled = !importing
+                    ) {
+                        Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(5.dp)); Text(if (hasCopy) "Replace import" else "Import APK")
+                    }
                 }
                 if (hasCopy) {
                     Text("A copy is stored under Nexus private app storage for this version.", color = Color(0xFF66D19E), fontSize = 11.sp)
