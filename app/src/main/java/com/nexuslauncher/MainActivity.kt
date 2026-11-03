@@ -1004,7 +1004,7 @@ private fun BuilderScreen() {
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.FolderZip, null); Spacer(Modifier.width(8.dp)); Text("Export editable project ZIP")
+                    Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("Export editable project ZIP")
                 }
 
                 Button(
