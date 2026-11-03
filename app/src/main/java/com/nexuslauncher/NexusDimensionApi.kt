@@ -10,6 +10,33 @@ enum class NexusDimensionGenerator { VOID }
 enum class NexusDimensionTerrainMode { VOID, SCRIPTED_BLOCKS }
 enum class NexusDimensionWeather { CLEAR, RAIN, THUNDER, DYNAMIC }
 enum class NexusDimensionDangerLevel { SAFE, LOW, MODERATE, HIGH, EXTREME, LETHAL }
+
+/**
+ * Technical ambition of a dimension, NOT its difficulty or damage.
+ * A TRANSCENDENT dimension may be completely peaceful.
+ */
+enum class NexusDimensionAdvancementTier { FOUNDATION, ADVANCED, HIGHLY_ADVANCED, EXPERIMENTAL, TRANSCENDENT }
+
+enum class NexusDimensionAdvancedFeature {
+    SCRIPTED_TERRAIN_GENERATION, PROCEDURAL_STRUCTURE_GENERATION, MULTI_LAYERED_REALITY,
+    CUSTOM_PHYSICS, GRAVITY_FIELDS, TIME_DILATION, SPACETIME_DISTORTION,
+    DYNAMIC_WEATHER_SYSTEMS, BIOME_TRANSITIONS, CUSTOM_RENDERING_PIPELINE,
+    PORTAL_NETWORKS, CROSS_DIMENSION_EVENTS, DIMENSION_INSTANCING, ENTITY_AI_OVERRIDES,
+    CUSTOM_SPAWN_DIRECTOR, WORLD_STATE_PERSISTENCE, SCRIPTED_ENVIRONMENT_EVENTS,
+    CUSTOM_CELESTIAL_CYCLE
+}
+
+/** Declarative feature profile; live runtime support is checked independently at activation. */
+data class NexusDimensionAdvancementProfile(
+    val tier: NexusDimensionAdvancementTier = NexusDimensionAdvancementTier.FOUNDATION,
+    val features: List<NexusDimensionAdvancedFeature> = emptyList()
+) {
+    init {
+        require(features.size <= 32 && features.distinct().size == features.size) {
+            "A dimension may declare at most 32 unique advanced features."
+        }
+    }
+}
 enum class NexusDimensionHazardType { HEAT, COLD, TOXIC_AIR, RADIATION, VOID, CURSE, ELECTRIC_STORM, LOW_OXYGEN }
 enum class NexusDimensionRespawnPolicy { KEEP_IN_DIMENSION, RETURN_TO_OVERWORLD, RETURN_TO_ENTRY, USE_WORLD_SPAWN }
 enum class NexusDimensionDeathPenalty { VANILLA, KEEP_INVENTORY, DROP_ALL, DROP_EQUIPPED_ONLY }
@@ -128,8 +155,10 @@ data class NexusDimensionDefinition(
     val heightRange: Int = 384,
     val defaultBiome: NexusResourceId = NexusResourceId("minecraft", "plains"),
     val cloudHeight: Int? = 128,
+    val advancement: NexusDimensionAdvancementProfile = NexusDimensionAdvancementProfile(),
     val environment: NexusDimensionEnvironment = NexusDimensionEnvironment(),
-    val danger: NexusDimensionDangerProfile = NexusDimensionDangerProfile(),
+    /** Actual player-facing survival effects only; independent of advancement.tier. */
+    val survival: NexusDimensionDangerProfile = NexusDimensionDangerProfile(),
     val spawnRules: List<NexusDimensionSpawnRule> = emptyList(),
     val travel: NexusDimensionTravelProfile = NexusDimensionTravelProfile()
 ) {
@@ -182,15 +211,15 @@ data class NexusDimensionDefinition(
             .put("gravityMultiplier", environment.gravityMultiplier.toDouble()).put("fogColor", environment.fogColor)
             .put("fogStart", environment.fogStart.toDouble()).put("fogEnd", environment.fogEnd)
         environment.ambientSound?.let { environmentJson.put("ambientSound", it.toString()) }
-        val dangerJson = JSONObject().put("level", danger.level.name.lowercase())
-            .put("threatMultiplier", danger.threatMultiplier.toDouble())
-            .put("hostileSpawnMultiplier", danger.hostileSpawnMultiplier.toDouble())
-            .put("mobHealthMultiplier", danger.mobHealthMultiplier.toDouble())
-            .put("mobDamageMultiplier", danger.mobDamageMultiplier.toDouble())
-            .put("ambientDamagePerSecond", danger.ambientDamagePerSecond.toDouble())
-            .put("maxHostileEntities", danger.maxHostileEntities).put("allowHostileSpawns", danger.allowHostileSpawns)
-            .put("respawnPolicy", danger.respawnPolicy.name.lowercase())
-            .put("deathPenalty", danger.deathPenalty.name.lowercase()).put("hazards", hazards)
+        val survivalJson = JSONObject().put("level", survival.level.name.lowercase())
+            .put("threatMultiplier", survival.threatMultiplier.toDouble())
+            .put("hostileSpawnMultiplier", survival.hostileSpawnMultiplier.toDouble())
+            .put("mobHealthMultiplier", survival.mobHealthMultiplier.toDouble())
+            .put("mobDamageMultiplier", survival.mobDamageMultiplier.toDouble())
+            .put("ambientDamagePerSecond", survival.ambientDamagePerSecond.toDouble())
+            .put("maxHostileEntities", survival.maxHostileEntities).put("allowHostileSpawns", survival.allowHostileSpawns)
+            .put("respawnPolicy", survival.respawnPolicy.name.lowercase())
+            .put("deathPenalty", survival.deathPenalty.name.lowercase()).put("hazards", hazards)
         val terrainJson = JSONObject().put("mode", terrainMode.name.lowercase())
         populationEntrypoint?.let { terrainJson.put("populationEntrypoint", it) }
         val travelJson = JSONObject().put("entryEnabled", travel.entryEnabled)
@@ -198,12 +227,17 @@ data class NexusDimensionDefinition(
         travel.entryItem?.let { travelJson.put("entryItem", it.toString()) }
         travel.returnDimension?.let { travelJson.put("returnDimension", it.toString()) }
 
+        val advancementJson = JSONObject().put("tier", advancement.tier.name.lowercase())
+        val advancedFeatures = JSONArray()
+        advancement.features.forEach { advancedFeatures.put(it.name.lowercase()) }
+        advancementJson.put("features", advancedFeatures)
+
         return JSONObject().put("schemaVersion", 1).put("id", id.toString()).put("name", displayName)
             .put("description", description).put("generator", generator.name.lowercase())
             .put("minY", minY).put("heightRange", heightRange).put("defaultBiome", defaultBiome.toString())
             .put("cloudHeight", cloudHeight ?: JSONObject.NULL).put("terrain", terrainJson)
-            .put("environment", environmentJson).put("danger", dangerJson).put("spawnRules", spawns)
-            .put("travel", travelJson)
+            .put("advancement", advancementJson).put("environment", environmentJson)
+            .put("survival", survivalJson).put("spawnRules", spawns).put("travel", travelJson)
     }
 
     companion object {
@@ -213,7 +247,16 @@ data class NexusDimensionDefinition(
             require(root.optInt("schemaVersion", -1) == 1) { "Unsupported Nexus dimension schema version." }
             val terrain = root.optJSONObject("terrain") ?: JSONObject()
             val env = root.optJSONObject("environment") ?: JSONObject()
-            val d = root.optJSONObject("danger") ?: JSONObject()
+            // Legacy schema-v1 danger is still accepted; new documents use survival.
+            val d = root.optJSONObject("survival") ?: root.optJSONObject("danger") ?: JSONObject()
+            val advanced = root.optJSONObject("advancement") ?: JSONObject()
+            val advancedFeatures = advanced.optJSONArray("features") ?: JSONArray()
+            val advancement = NexusDimensionAdvancementProfile(
+                enumValue(advanced.optString("tier", "foundation")),
+                (0 until advancedFeatures.length()).map { i ->
+                    enumValue<NexusDimensionAdvancedFeature>(advancedFeatures.getString(i))
+                }
+            )
             val travel = root.optJSONObject("travel") ?: JSONObject()
             val hazardsJson = d.optJSONArray("hazards") ?: JSONArray()
             val hazards = (0 until hazardsJson.length()).map { i ->
@@ -240,6 +283,7 @@ data class NexusDimensionDefinition(
                 minY = root.optInt("minY", -64), heightRange = root.optInt("heightRange", 384),
                 defaultBiome = NexusResourceId.parse(root.optString("defaultBiome", "minecraft:plains")),
                 cloudHeight = if (root.has("cloudHeight")) root.optionalInt("cloudHeight") else 128,
+                advancement = advancement,
                 environment = NexusDimensionEnvironment(
                     enumValue(env.optString("weather", "dynamic")), env.optBoolean("dayCycleEnabled", true),
                     env.optInt("timeOfDay", 6000), env.optDouble("gravityMultiplier", 1.0).toFloat(),
@@ -247,7 +291,7 @@ data class NexusDimensionDefinition(
                     env.optDouble("fogEnd", 128.0).toFloat(),
                     env.optString("ambientSound", "").ifBlank { null }?.let { NexusResourceId.parse(it) }
                 ),
-                danger = NexusDimensionDangerProfile(
+                survival = NexusDimensionDangerProfile(
                     level, d.optDouble("threatMultiplier", 1.0).toFloat(),
                     d.optDouble("hostileSpawnMultiplier", 1.0).toFloat(),
                     d.optDouble("mobHealthMultiplier", 1.0).toFloat(),
