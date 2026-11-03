@@ -239,7 +239,7 @@ data class NexusDimensionDefinition(
                 populationEntrypoint = terrain.optString("populationEntrypoint", "").ifBlank { null },
                 minY = root.optInt("minY", -64), heightRange = root.optInt("heightRange", 384),
                 defaultBiome = NexusResourceId.parse(root.optString("defaultBiome", "minecraft:plains")),
-                cloudHeight = root.optionalInt("cloudHeight"),
+                cloudHeight = if (root.has("cloudHeight")) root.optionalInt("cloudHeight") else 128,
                 environment = NexusDimensionEnvironment(
                     enumValue(env.optString("weather", "dynamic")), env.optBoolean("dayCycleEnabled", true),
                     env.optInt("timeOfDay", 6000), env.optDouble("gravityMultiplier", 1.0).toFloat(),
@@ -280,7 +280,7 @@ class NexusDimensionRegistry {
     private val lock = ReentrantReadWriteLock()
     private val values = linkedMapOf<NexusResourceId, NexusDimensionDefinition>()
     fun register(definition: NexusDimensionDefinition) = lock.write {
-        require(!values.containsKey(definition.id)) { "Dimension '\${definition.id}' is already registered." }
+        require(!values.containsKey(definition.id)) { "Dimension " + definition.id + " is already registered." }
         values[definition.id] = definition
     }
     fun find(id: NexusResourceId): NexusDimensionDefinition? = lock.read { values[id] }
