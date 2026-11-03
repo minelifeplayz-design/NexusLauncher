@@ -248,7 +248,7 @@ private fun VersionsScreen() {
                         Text("Prototype setting: mode selection is UI-only and is not yet applied to Minecraft.", color = Muted, fontSize = 11.sp)
                     }
                 },
-                confirmButton = { TextButton(onClick = { selectedSettingsVersion = null }) { Text("Done", color = Red) },
+                confirmButton = { TextButton(onClick = { selectedSettingsVersion = null }) { Text("Done", color = Red) } },
                 containerColor = Surface1
             )
         }
@@ -290,6 +290,12 @@ private fun VersionCard(
             Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Minecraft ${version.version}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(version.note, color = Muted, fontSize = 11.sp)
+                Text(
+                    if (bedLoaderEnabled) "Bed Loader mode" else "Traditional Bedrock mode",
+                    color = if (bedLoaderEnabled) Red else Muted,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
             Surface(color = Surface2, shape = RoundedCornerShape(8.dp)) {
                 Text(version.channel, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), color = Muted, fontSize = 10.sp)
