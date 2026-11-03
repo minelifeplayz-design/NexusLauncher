@@ -26,7 +26,7 @@ data class NexusDimensionEnvironment(
 ) {
     init {
         require(timeOfDay in 0..23999)
-        require(gravityMultiplier.isFinite() && gravityMultiplier in 0.1f..3.0f)
+        require(gravityMultiplier.isFinite() && gravityMultiplier in 00.1f..3.0f)
         require(fogColor.matches(Regex("#[0-9A-Fa-f]{6}")))
         require(fogStart.isFinite() && fogEnd.isFinite() && fogStart >= 0f && fogEnd > fogStart && fogEnd <= 2048f)
     }
@@ -76,10 +76,10 @@ data class NexusDimensionDangerProfile(
         /** Starting presets only: creators can override every individual number afterwards. */
         fun preset(level: NexusDimensionDangerLevel) = when (level) {
             NexusDimensionDangerLevel.SAFE -> NexusDimensionDangerProfile(level, 0f, 0f, 1f, 1f, 0f, 0, false)
-            NexusDimensionDangerLevel.LOW -> NexusDimensionDangerProfile(level, .75f, .5f, .9f, .85f, 0f, 35)
+            NexusDimensionDangerLevel.LOW -> NexusDimensionDangerProfile(level, 0.75f, 0.5f, 0.9f, 0.85f, 0f, 35)
             NexusDimensionDangerLevel.MODERATE -> NexusDimensionDangerProfile(level)
-            NexusDimensionDangerLevel.HIGH -> NexusDimensionDangerProfile(level, 1.5f, 1.5f, 1.35f, 1.5f, .1f, 100)
-            NexusDimensionDangerLevel.EXTREME -> NexusDimensionDangerProfile(level, 2.5f, 2.25f, 2f, 2.5f, .35f, 150)
+            NexusDimensionDangerLevel.HIGH -> NexusDimensionDangerProfile(level, 10.5f, 10.5f, 10.35f, 10.5f, 0.1f, 100)
+            NexusDimensionDangerLevel.EXTREME -> NexusDimensionDangerProfile(level, 20.5f, 2.25f, 2f, 20.5f, 0.35f, 150)
             NexusDimensionDangerLevel.LETHAL -> NexusDimensionDangerProfile(
                 level, 4f, 3f, 3f, 4f, 1f, 200, true, NexusDimensionRespawnPolicy.RETURN_TO_OVERWORLD
             )
@@ -245,7 +245,7 @@ data class NexusDimensionDefinition(
                     env.optInt("timeOfDay", 6000), env.optDouble("gravityMultiplier", 1.0).toFloat(),
                     env.optString("fogColor", "#607080"), env.optDouble("fogStart", 0.0).toFloat(),
                     env.optDouble("fogEnd", 128.0).toFloat(),
-                    env.optString("ambientSound", "").ifBlank { null }?.let(NexusResourceId::parse)
+                    env.optString("ambientSound", "").ifBlank { null }?.let { NexusResourceId.parse(it) }
                 ),
                 danger = NexusDimensionDangerProfile(
                     level, d.optDouble("threatMultiplier", 1.0).toFloat(),
@@ -261,9 +261,9 @@ data class NexusDimensionDefinition(
                 travel = NexusDimensionTravelProfile(
                     travel.optBoolean("entryEnabled", true), travel.optBoolean("exitEnabled", true),
                     travel.optBoolean("requiresUnlock", false),
-                    travel.optString("entryItem", "").ifBlank { null }?.let(NexusResourceId::parse),
+                    travel.optString("entryItem", "").ifBlank { null }?.let { NexusResourceId.parse(it) },
                     travel.optString("returnDimension", "minecraft:overworld")
-                        .ifBlank { null }?.let(NexusResourceId::parse)
+                        .ifBlank { null }?.let { NexusResourceId.parse(it) }
                 )
             )
         }
