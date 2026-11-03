@@ -155,16 +155,178 @@ private fun Quick(icon: ImageVector, title: String, desc: String, action: () -> 
     }
 }
 
+private data class VersionEntry(val version: String, val channel: String, val note: String)
+
+private val demoVersions = listOf(
+    VersionEntry("1.21.80", "Release", "Stable release · example entry"),
+    VersionEntry("1.20.80", "Release", "Older release · example entry"),
+    VersionEntry("1.19.60", "Release", "Legacy release · example entry"),
+    VersionEntry("26.50", "Preview", "Preview channel · example entry")
+)
+
 @Composable
 private fun VersionsScreen() {
+    val states = remember { mutableStateMapOf("1.21.80" to "Installed") }
+    val launchMessages = remember { mutableStateMapOf<String, String>() }
+    var channel by remember { mutableStateOf("All") }
+
     Page {
         Header("Installation management")
         Title("Versions")
-        Text("Keep Minecraft installations organized.", color = Muted, fontSize = 14.sp)
-        Placeholder(Icons.Default.Layers, "No versions installed", "The version manager interface is ready. Downloading, installing, switching and launching Minecraft versions are later development stages.")
-        Quick(Icons.Default.Inventory2, "Separate installations", "Organize supported versions") {}
+        Text("Separate installs, clear status, and quick actions.", color = Muted, fontSize = 14.sp)
+
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface1).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Info, null, tint = Red)
+                Spacer(Modifier.width(8.dp))
+                Text("Prototype preview", fontWeight = FontWeight.Bold)
+            }
+            Text(
+                "These are sample version cards. Install progress and launch actions are simulated; Nexus is not downloading or launching Minecraft yet.",
+                color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("All", "Release", "Preview").forEach { item ->
+                FilterChip(
+                    selected = channel == item,
+                    onClick = { channel = item },
+                    label = { Text(item) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Red.copy(alpha = .15f))
+                )
+            }
+        }
+
+        demoVersions.filter { channel == "All" || it.channel == channel }.forEach { version ->
+            val status = states[version.version] ?: "Available"
+            VersionCard(
+                version = version,
+                status = status,
+                launchMessage = launchMessages[version.version],
+                onInstallStep = {
+                    states[version.version] = when (status) {
+                        "Available" -> "Downloading"
+                        "Downloading" -> "Installing"
+                        "Installing" -> "Installed"
+                        else -> status
+                    }
+                    launchMessages.remove(version.version)
+                },
+                onLaunch = {
+                    launchMessages[version.version] = "Launch requested · preview only"
+                }
+            )
+        }
+
+        Text("INSTALLATION TOOLS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Quick(Icons.Default.Tune, "Per-version settings", "Choose Bed Loader independently") {}
         Quick(Icons.Default.History, "Version history", "Installed and available versions") {}
+    }
+}
+
+@Composable
+private fun VersionCard(
+    version: VersionEntry,
+    status: String,
+    launchMessage: String?,
+    onInstallStep: () -> Unit,
+    onLaunch: () -> Unit
+) {
+    val installed = status == "Installed"
+    val downloading = status == "Downloading"
+    val installing = status == "Installing"
+    val progress = when (status) {
+        "Downloading" -> .42f
+        "Installing" -> .82f
+        "Installed" -> 1f
+        else -> 0f
+    }
+    val statusColor = if (installed) Color(0xFF66D19E) else if (downloading || installing) Red else Muted
+
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface1).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(46.dp).clip(RoundedCornerShape(13.dp)).background(Red.copy(alpha = .13f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Layers, null, tint = Red, modifier = Modifier.size(25.dp))
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Minecraft ${version.version}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(version.note, color = Muted, fontSize = 11.sp)
+            }
+            Surface(color = Surface2, shape = RoundedCornerShape(8.dp)) {
+                Text(version.channel, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), color = Muted, fontSize = 10.sp)
+            }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(statusColor))
+            Spacer(Modifier.width(7.dp))
+            Text(status, color = statusColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            if (downloading) Text("42%", color = Muted, fontSize = 11.sp)
+            if (installing) Text("82%", color = Muted, fontSize = 11.sp)
+        }
+
+        if (downloading || installing || installed) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                color = if (installed) Color(0xFF66D19E) else Red,
+                trackColor = Surface2
+            )
+        }
+
+        if (launchMessage != null) {
+            Text(launchMessage, color = Muted, fontSize = 11.sp)
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (installed) {
+                Button(
+                    onClick = onLaunch,
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Red)
+                ) {
+                    Icon(Icons.Default.PlayArrow, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Launch")
+                }
+                OutlinedButton(onClick = {}, modifier = Modifier.height(44.dp), shape = RoundedCornerShape(12.dp)) {
+                    Icon(Icons.Default.Settings, null)
+                }
+            } else {
+                Button(
+                    onClick = onInstallStep,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Red)
+                ) {
+                    Icon(
+                        when (status) {
+                            "Downloading" -> Icons.Default.Download
+                            "Installing" -> Icons.Default.CheckCircle
+                            else -> Icons.Default.CloudDownload
+                        }, null
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(when (status) {
+                        "Downloading" -> "Continue download (demo)"
+                        "Installing" -> "Finish install (demo)"
+                        else -> "Install version"
+                    }, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }
 
