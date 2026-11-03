@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary: () -> Unit) {
+internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember(version) { context.getSharedPreferences("nexus_profile_$version", Context.MODE_PRIVATE) }
     var mode by remember(version) { mutableStateOf(prefs.getString("mode", "traditional") ?: "traditional") }
@@ -114,7 +114,7 @@ internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary
                 }
                 Text("Version-specific path", color = muted, fontSize = 11.sp)
                 Text(folder.absolutePath, color = Color.White, fontSize = 11.sp)
-                Button(onClick = onOpenLibrary, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = red)) {
+                Button(onClick = { onOpenLibrary(mode) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = red)) {
                     Icon(Icons.Default.Extension, null); Spacer(Modifier.width(8.dp)); Text("Install mods · open library")
                 }
                 OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
