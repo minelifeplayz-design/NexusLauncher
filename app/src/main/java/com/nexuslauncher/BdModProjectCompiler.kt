@@ -121,6 +121,21 @@ void main() {
 """
         )
         writeText(
+            File(project, "rendering/effects/portal-ripple.json"),
+            """{
+  "formatVersion": 1,
+  "id": "example.portal-ripple",
+  "target": "portal_surface",
+  "scope": "mod_local",
+  "shader": "rendering/shaders/portal.frag",
+  "enabledByDefault": false,
+  "uniforms": {
+    "uTime": { "type": "float", "default": 0.0 }
+  }
+}
+"""
+        )
+        writeText(
             File(project, ".bdmodignore"),
             "# One relative path or directory prefix per line\n.git/\n.idea/\n.gradle/\nbuild/\ndist/\n.nexus-cache/\n"
         )
@@ -186,6 +201,7 @@ void main() {
         val manifest = validateManifest(File(root, PROJECT_INDEX))
         val files = collectProjectFiles(root)
         validateDataJsonFiles(root, files)
+        validateRenderingEffects(root, files)
         val totalBytes = files.sumOf { it.length() }
         require(totalBytes <= MAX_PROJECT_BYTES) { "Project exceeds 256 MB." }
         val languages = files.groupBy { Language.fromFile(it) }.map { (language, languageFiles) ->
@@ -208,6 +224,7 @@ void main() {
         val manifest = validateManifest(File(root, PROJECT_INDEX))
         val sourceFiles = collectProjectFiles(root)
         validateDataJsonFiles(root, sourceFiles)
+        validateRenderingEffects(root, sourceFiles)
         require(sourceFiles.isNotEmpty()) { "Project contains no files." }
 
         val generatedRoot = File(root, ".nexus-cache/compiler-output").canonicalFile
@@ -411,6 +428,56 @@ void main() {
         val capabilities = root.optJSONArray("capabilities") ?: JSONArray()
         require(capabilities.length() <= 32) { "Too many package capabilities." }
         return root
+    }
+
+    /**
+     * Validates mod-local rendering effects. This is declarative metadata only:
+     * it never activates a global shader pack or claims that the game renderer
+     * currently compiles or executes the referenced shader.
+     */
+    private fun validateRenderingEffects(root: File, files: List<File>) {
+        val relativeFiles = files.associateBy { file ->
+            root.toPath().relativize(file.canonicalFile.toPath()).toString().replace(File.separatorChar, '/')
+        }
+        files.filter { file ->
+            val path = root.toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/')
+            path.startsWith("rendering/effects/") && file.extension.equals("json", ignoreCase = true)
+        }.forEach { file ->
+            require(file.length() in 2..(256 * 1024).toLong()) {
+                "Rendering effect manifest must be between 2 bytes and 256 KB: " + file.name
+            }
+            val effect = runCatching { JSONObject(file.readText(Charsets.UTF_8)) }
+                .getOrElse { throw IllegalArgumentException("Invalid rendering effect JSON in " + file.name + ": " + it.message) }
+            require(effect.optInt("formatVersion", -1) == 1) {
+                "Unsupported rendering effect formatVersion in " + file.name
+            }
+            require(effect.optString("id", "").matches(Regex("[a-z0-9][a-z0-9._-]{1,63}"))) {
+                "Invalid rendering effect ID in " + file.name
+            }
+            val targets = setOf("portal_surface", "item", "block", "entity", "hud", "dimension_sky", "world_surface")
+            require(effect.optString("target", "") in targets) {
+                "Unsupported or global rendering target in " + file.name + "; effects must target a local render surface."
+            }
+            require(effect.optString("scope", "") == "mod_local") {
+                "Rendering effects must use scope=mod_local; global shader packs are not enabled by BDMod effects."
+            }
+            require(!effect.optBoolean("globalShaderPack", false)) {
+                "A BDMod rendering effect cannot enable a global shader pack."
+            }
+            val shaderPath = normalizePackagePath(effect.optString("shader", ""))
+            require(shaderPath.startsWith("rendering/shaders/")) {
+                "Rendering effect shaders must be stored under rendering/shaders/."
+            }
+            val shader = relativeFiles[shaderPath]
+                ?: throw IllegalArgumentException("Rendering effect shader does not exist in the project: " + shaderPath)
+            require(shader.extension.lowercase(Locale.ROOT) in setOf("glsl", "vert", "frag", "geom", "tesc", "tese", "comp")) {
+                "Unsupported shader source extension for " + shaderPath
+            }
+            require(shader.length() <= 1024L * 1024L) { "Shader source exceeds 1 MB: " + shaderPath }
+            require(effect.optBoolean("enabledByDefault", false).not()) {
+                "Mod-local rendering effects must remain opt-in until the runtime provides a supported renderer capability."
+            }
+        }
     }
 
     private fun validateDataJsonFiles(root: File, files: List<File>) {
