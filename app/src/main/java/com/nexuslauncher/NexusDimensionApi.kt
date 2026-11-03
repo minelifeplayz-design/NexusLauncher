@@ -195,7 +195,7 @@ data class NexusDimensionDefinition(
 
     fun toNexusJson(): JSONObject {
         val hazards = JSONArray()
-        danger.hazards.forEach { h ->
+        survival.hazards.forEach { h ->
             hazards.put(JSONObject().put("id", h.id).put("type", h.type.name.lowercase())
                 .put("damagePerSecond", h.damagePerSecond.toDouble()).put("intervalTicks", h.intervalTicks)
                 .put("requiresExposure", h.requiresExposure).putNullable("minY", h.minY).putNullable("maxY", h.maxY))
