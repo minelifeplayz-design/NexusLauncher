@@ -810,6 +810,7 @@ private fun BuilderScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var projectRoot by remember { mutableStateOf<File?>(null) }
+    var sourceProjectUri by remember { mutableStateOf<Uri?>(null) }
     var projectSummary by remember { mutableStateOf<BdModProjectCompiler.ProjectSummary?>(null) }
     var buildReport by remember { mutableStateOf<BdModProjectCompiler.BuildReport?>(null) }
     var pendingExport by remember { mutableStateOf<File?>(null) }
@@ -829,6 +830,8 @@ private fun BuilderScreen() {
                     }
                 }
                 result.onSuccess { (root, summary) ->
+                    runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    sourceProjectUri = uri
                     projectRoot = root
                     projectSummary = summary
                     buildReport = null
@@ -891,6 +894,7 @@ private fun BuilderScreen() {
                             }
                         }
                         result.onSuccess { (root, summary) ->
+                            sourceProjectUri = null
                             projectRoot = root
                             projectSummary = summary
                             buildReport = null
@@ -913,7 +917,7 @@ private fun BuilderScreen() {
                 Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("Import project folder")
             }
             Text(
-                "Import copies the selected folder into Nexus's private workspace. Your original files are left untouched.",
+                "Import copies the selected folder into Nexus's private workspace. Nexus refreshes from that same folder each time you build, so edits made with your phone's file manager or code editor are included.",
                 color = Muted, fontSize = 11.sp, lineHeight = 16.sp
             )
         }
@@ -950,20 +954,28 @@ private fun BuilderScreen() {
                         scope.launch {
                             busy = true
                             status = "Building and validating .bdmod…"
+                            val selectedTree = sourceProjectUri
                             val result = runCatching {
                                 withContext(Dispatchers.IO) {
+                                    val buildRoot = if (selectedTree != null) {
+                                        val refreshed = File(context.filesDir, "bdmod-projects/refreshed-" + System.currentTimeMillis())
+                                        BdModProjectCompiler.importProjectTree(context, selectedTree, refreshed)
+                                    } else root
+                                    val freshSummary = BdModProjectCompiler.inspectProject(buildRoot)
                                     val outputDirectory = File(context.filesDir, "bdmod-builds")
                                     check(outputDirectory.isDirectory || outputDirectory.mkdirs())
-                                    val safeId = summary.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                                    val safeVersion = summary.version.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                                    BdModProjectCompiler.build(
-                                        root,
+                                    val safeId = freshSummary.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                    val safeVersion = freshSummary.version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                    val report = BdModProjectCompiler.build(
+                                        buildRoot,
                                         File(outputDirectory, safeId + "-" + safeVersion + ".bdmod"),
                                         context
                                     )
+                                    freshSummary to report
                                 }
                             }
-                            result.onSuccess { report ->
+                            result.onSuccess { (freshSummary, report) ->
+                                projectSummary = freshSummary
                                 buildReport = report
                                 status = "Build succeeded. The .bdmod archive passed package validation."
                             }.onFailure { error ->
