@@ -78,8 +78,8 @@ data class NexusDimensionDangerProfile(
             NexusDimensionDangerLevel.SAFE -> NexusDimensionDangerProfile(level, 0f, 0f, 1f, 1f, 0f, 0, false)
             NexusDimensionDangerLevel.LOW -> NexusDimensionDangerProfile(level, 0.75f, 0.5f, 0.9f, 0.85f, 0f, 35)
             NexusDimensionDangerLevel.MODERATE -> NexusDimensionDangerProfile(level)
-            NexusDimensionDangerLevel.HIGH -> NexusDimensionDangerProfile(level, 10.5f, 10.5f, 10.35f, 10.5f, 0.1f, 100)
-            NexusDimensionDangerLevel.EXTREME -> NexusDimensionDangerProfile(level, 20.5f, 2.25f, 2f, 20.5f, 0.35f, 150)
+            NexusDimensionDangerLevel.HIGH -> NexusDimensionDangerProfile(level, 1.5f, 1.5f, 1.35f, 1.5f, 0.1f, 100)
+            NexusDimensionDangerLevel.EXTREME -> NexusDimensionDangerProfile(level, 2.5f, 2.25f, 2f, 2.5f, 0.35f, 150)
             NexusDimensionDangerLevel.LETHAL -> NexusDimensionDangerProfile(
                 level, 4f, 3f, 3f, 4f, 1f, 200, true, NexusDimensionRespawnPolicy.RETURN_TO_OVERWORLD
             )
