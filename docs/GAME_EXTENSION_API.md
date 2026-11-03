@@ -14,11 +14,13 @@ Nexus is designed around one `.bdmod` per mod, with a unified root and a `nexus.
 
 - `NexusResourceId` provides stable `namespace:path` IDs.
 - `NexusContentRegistry` stores duplicate-safe definitions for item, block, entity, recipe, effect, biome, dimension and component kinds.
+- `NexusDimensionRegistry` stores typed, validated custom dimension definitions in each mod context. Dimension IDs are namespaced and duplicate-safe.
 - `NexusMixinPoint` describes a named, versioned hook the runtime explicitly exposes.
 - `NexusMixinDeclaration` lets a mod declare a named hook with a priority and required API version. Ordering is deterministic: priority descending, then mod ID and declaration ID.
-- `NexusModContext` scopes registries to a mod/session, and `NexusModInitializer` is the future loader entry contract.
+- `NexusModContext` scopes content, mixin and dimension registries to a mod/session, and `NexusModInitializer` is the future loader entry contract.
+- `NexusStandardMixinPoints` reserves named dimension hooks for registration, population, player enter/exit, environment ticks, hazard evaluation, spawn rules and respawn resolution. These are API targets, not hooks currently supplied by the launcher.
 
-These are **API/metadata foundations**, not a working injection engine. The registry does not create real items, blocks or entities in Minecraft. The mixin registry does not patch game code or load arbitrary classes. A compatible runtime adapter must expose a whitelist of stable hook points and implement content registration through supported game/runtime APIs. Unsupported capabilities must fail clearly rather than silently pretend to work.
+These are **API/metadata foundations**, not a working injection engine. The registries do not create real items, blocks, entities or dimensions in Minecraft. The mixin registry does not patch game code or load arbitrary classes. A compatible runtime adapter must expose a whitelist of stable hook points and implement content and dimension registration through supported game/runtime APIs. Unsupported capabilities must fail clearly rather than silently pretend to work.
 
 ## Mixin-style extensibility
 
@@ -35,6 +37,10 @@ A production implementation should provide:
 
 Never execute downloaded native code automatically. If a feature requires native patching, the mod must target a trusted runtime build with a supported SDK; the stock Play Store Minecraft process is not advertised as patchable by the launcher.
 
+## Custom dimensions
+
+See [DIMENSION_SDK.md](DIMENSION_SDK.md) for the full unified `.bdmod` dimension schema, environment controls, danger tiers, hazard definitions, spawn rules and travel/respawn policy. Bedrock's current native dimension JSON supports a custom identifier, void generation, dimension height, default biome and cloud height. Terrain population, fog, time/weather overrides, gravity, hazards and dimension-specific spawn/respawn behavior need a game-side adapter. Nexus does not silently treat those fields as active.
+
 ## Adding a future feature
 
 1. Give it a stable unique ID and declare required capabilities.
@@ -47,7 +53,7 @@ Never execute downloaded native code automatically. If a feature requires native
 
 ## Current runtime status
 
-`NexusGameRuntimeBridge` is the adapter boundary. The current stock-Minecraft adapter advertises launch-only capability. It does not install extensions, register custom content, expose mixin hooks, read game memory, or activate gameplay features. `BdModPackage` validates and extracts the unified archive to staging; it does not make the contents playable yet.
+`NexusGameRuntimeBridge` is the adapter boundary. The current stock-Minecraft adapter advertises launch-only capability. It does not advertise `CUSTOM_DIMENSIONS`, `DIMENSION_TERRAIN_POPULATION` or `DIMENSION_DANGER_RULES`. It does not install extensions, register custom content, expose mixin hooks, read game memory, or activate gameplay features. `BdModPackage` validates and extracts the unified archive to staging; it does not make the contents playable yet.
 
 ## Compatibility and safety rules
 
