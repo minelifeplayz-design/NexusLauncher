@@ -110,14 +110,16 @@ Implemented in the launcher branch:
 
 - Build tab integrated into the Android launcher.
 - Create a starter project on-device.
-- Import a project folder through Android's folder picker.
+- Export editable source projects as ZIP files for use with ordinary file managers/editors.
+- Import a project folder through Android's folder picker and refresh the source folder before each build.
 - Build one `.bdmod` archive from an ordinary directory.
-- Manifest, entrypoint and package validation.
+- Manifest, entrypoint, data-JSON and package validation.
 - File/path/symlink/count/size checks and ignore rules.
+- Native executable payload rejection and reserved build-metadata protection.
 - Language detection for JavaScript, TypeScript, Java, Kotlin, C/C++, C#, GLSL, Rust, common data formats and other assets.
 - Optional language toolchain adapter interface.
 - Build metadata, SHA-256 and export through Android's document picker.
-- Unit tests for starter builds, language reporting and entrypoint validation.
+- Unit tests for starter builds, source export, language reporting, malformed data JSON, native payload rejection and entrypoint validation.
 
 Not yet implemented:
 
