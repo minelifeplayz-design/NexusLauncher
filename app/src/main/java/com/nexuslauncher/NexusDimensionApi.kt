@@ -201,7 +201,7 @@ data class NexusDimensionDefinition(
         return JSONObject().put("schemaVersion", 1).put("id", id.toString()).put("name", displayName)
             .put("description", description).put("generator", generator.name.lowercase())
             .put("minY", minY).put("heightRange", heightRange).put("defaultBiome", defaultBiome.toString())
-            .putNullable("cloudHeight", cloudHeight).put("terrain", terrainJson)
+            .put("cloudHeight", cloudHeight ?: JSONObject.NULL).put("terrain", terrainJson)
             .put("environment", environmentJson).put("danger", dangerJson).put("spawnRules", spawns)
             .put("travel", travelJson)
     }
