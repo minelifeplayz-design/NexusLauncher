@@ -334,8 +334,36 @@ class NexusDimensionRegistry {
 enum class NexusDimensionRuntimeCapability {
     CUSTOM_DIMENSION_REGISTRATION, CUSTOM_DIMENSION_HEIGHTS, CUSTOM_DIMENSION_BIOME,
     CUSTOM_DIMENSION_CLOUDS, SCRIPTED_TERRAIN, DIMENSION_ENVIRONMENT, DIMENSION_PHYSICS,
-    DIMENSION_DANGER_RULES, DIMENSION_SPAWN_RULES, DIMENSION_TRAVEL_RULES
+    DIMENSION_DANGER_RULES, DIMENSION_SPAWN_RULES, DIMENSION_TRAVEL_RULES,
+    PROCEDURAL_STRUCTURE_GENERATION, MULTI_LAYERED_REALITY, TIME_DILATION,
+    SPACETIME_DISTORTION, DYNAMIC_WEATHER_SYSTEMS, BIOME_TRANSITIONS,
+    CUSTOM_RENDERING_PIPELINE, PORTAL_NETWORKS, CROSS_DIMENSION_EVENTS,
+    DIMENSION_INSTANCING, ENTITY_AI_OVERRIDES, CUSTOM_SPAWN_DIRECTOR,
+    WORLD_STATE_PERSISTENCE, SCRIPTED_ENVIRONMENT_EVENTS, CUSTOM_CELESTIAL_CYCLE
 }
+
+/** Exact runtime capability required by each declarative high-advancement feature. */
+fun NexusDimensionAdvancedFeature.requiredRuntimeCapability(): NexusDimensionRuntimeCapability =
+    when (this) {
+        NexusDimensionAdvancedFeature.SCRIPTED_TERRAIN_GENERATION -> NexusDimensionRuntimeCapability.SCRIPTED_TERRAIN
+        NexusDimensionAdvancedFeature.PROCEDURAL_STRUCTURE_GENERATION -> NexusDimensionRuntimeCapability.PROCEDURAL_STRUCTURE_GENERATION
+        NexusDimensionAdvancedFeature.MULTI_LAYERED_REALITY -> NexusDimensionRuntimeCapability.MULTI_LAYERED_REALITY
+        NexusDimensionAdvancedFeature.CUSTOM_PHYSICS,
+        NexusDimensionAdvancedFeature.GRAVITY_FIELDS -> NexusDimensionRuntimeCapability.DIMENSION_PHYSICS
+        NexusDimensionAdvancedFeature.TIME_DILATION -> NexusDimensionRuntimeCapability.TIME_DILATION
+        NexusDimensionAdvancedFeature.SPACETIME_DISTORTION -> NexusDimensionRuntimeCapability.SPACETIME_DISTORTION
+        NexusDimensionAdvancedFeature.DYNAMIC_WEATHER_SYSTEMS -> NexusDimensionRuntimeCapability.DYNAMIC_WEATHER_SYSTEMS
+        NexusDimensionAdvancedFeature.BIOME_TRANSITIONS -> NexusDimensionRuntimeCapability.BIOME_TRANSITIONS
+        NexusDimensionAdvancedFeature.CUSTOM_RENDERING_PIPELINE -> NexusDimensionRuntimeCapability.CUSTOM_RENDERING_PIPELINE
+        NexusDimensionAdvancedFeature.PORTAL_NETWORKS -> NexusDimensionRuntimeCapability.PORTAL_NETWORKS
+        NexusDimensionAdvancedFeature.CROSS_DIMENSION_EVENTS -> NexusDimensionRuntimeCapability.CROSS_DIMENSION_EVENTS
+        NexusDimensionAdvancedFeature.DIMENSION_INSTANCING -> NexusDimensionRuntimeCapability.DIMENSION_INSTANCING
+        NexusDimensionAdvancedFeature.ENTITY_AI_OVERRIDES -> NexusDimensionRuntimeCapability.ENTITY_AI_OVERRIDES
+        NexusDimensionAdvancedFeature.CUSTOM_SPAWN_DIRECTOR -> NexusDimensionRuntimeCapability.CUSTOM_SPAWN_DIRECTOR
+        NexusDimensionAdvancedFeature.WORLD_STATE_PERSISTENCE -> NexusDimensionRuntimeCapability.WORLD_STATE_PERSISTENCE
+        NexusDimensionAdvancedFeature.SCRIPTED_ENVIRONMENT_EVENTS -> NexusDimensionRuntimeCapability.SCRIPTED_ENVIRONMENT_EVENTS
+        NexusDimensionAdvancedFeature.CUSTOM_CELESTIAL_CYCLE -> NexusDimensionRuntimeCapability.CUSTOM_CELESTIAL_CYCLE
+    }
 enum class NexusDimensionActivationState { ACTIVE, UNSUPPORTED, REJECTED, FAILED }
 data class NexusDimensionActivationResult(
     val dimensionId: NexusResourceId,
@@ -343,11 +371,32 @@ data class NexusDimensionActivationResult(
     val message: String
 )
 
+/** Resolves declared requirements; it does not activate or emulate missing engine features. */
+fun NexusDimensionDefinition.requiredRuntimeCapabilities(): Set<NexusDimensionRuntimeCapability> =
+    buildSet {
+        add(NexusDimensionRuntimeCapability.CUSTOM_DIMENSION_REGISTRATION)
+        if (minY != -64 || heightRange != 384) add(NexusDimensionRuntimeCapability.CUSTOM_DIMENSION_HEIGHTS)
+        if (defaultBiome != NexusResourceId("minecraft", "plains")) add(NexusDimensionRuntimeCapability.CUSTOM_DIMENSION_BIOME)
+        if (cloudHeight != null) add(NexusDimensionRuntimeCapability.CUSTOM_DIMENSION_CLOUDS)
+        if (terrainMode == NexusDimensionTerrainMode.SCRIPTED_BLOCKS) add(NexusDimensionRuntimeCapability.SCRIPTED_TERRAIN)
+        if (environment != NexusDimensionEnvironment()) add(NexusDimensionRuntimeCapability.DIMENSION_ENVIRONMENT)
+        if (environment.gravityMultiplier != 1.0f) add(NexusDimensionRuntimeCapability.DIMENSION_PHYSICS)
+        if (survival != NexusDimensionDangerProfile()) add(NexusDimensionRuntimeCapability.DIMENSION_DANGER_RULES)
+        if (spawnRules.isNotEmpty()) add(NexusDimensionRuntimeCapability.DIMENSION_SPAWN_RULES)
+        if (travel != NexusDimensionTravelProfile()) add(NexusDimensionRuntimeCapability.DIMENSION_TRAVEL_RULES)
+        advancement.features.forEach { add(it.requiredRuntimeCapability()) }
+    }
+
 /** Only a game-side adapter that truly controls the live world may implement this contract. */
 interface NexusDimensionRuntimeAdapter {
     fun capabilities(): Set<NexusDimensionRuntimeCapability>
     fun register(definition: NexusDimensionDefinition): NexusDimensionActivationResult
 }
+
+/** Allows callers to block activation when even one declared capability is unavailable. */
+fun NexusDimensionRuntimeAdapter.missingCapabilities(
+    definition: NexusDimensionDefinition
+): Set<NexusDimensionRuntimeCapability> = definition.requiredRuntimeCapabilities() - capabilities()
 
 private fun JSONObject.putNullable(key: String, value: Int?): JSONObject {
     if (value != null) put(key, value)
