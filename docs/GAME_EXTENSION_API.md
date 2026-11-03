@@ -1,63 +1,51 @@
-# Nexus game extension API (v1)
+# Nexus game-extension roadmap
 
-Nexus features are registered through `NexusFeatureRegistry`. A module supplies a stable
-ID, display name, description, and the runtime capabilities it needs. Keep feature code
-out of the launcher screens: screens should check capabilities and display availability,
-while the runtime adapter owns game-specific operations.
+Nexus uses two different extension layers:
 
-## Add a feature
+1. **Launcher-side modules** in `NexusGameExtensions.kt`: app UI modules, availability checks,
+   and typed game telemetry contracts. These do not inject code into Minecraft.
+2. **In-game native mods** loaded by the Bedrock Client runtime through the Preloader SDK.
+   These are the correct path for Armor HUD, FPS counter, keystrokes, coordinates, and other
+   overlays that must draw while Minecraft is running.
 
-Implement `NexusFeatureModule` and call `NexusFeatureRegistry.register(MyFeature)`
-from the application startup/module composition point. IDs must be unique and stable.
+## In-game extension path
 
-For HUD features, implement `NexusHudFeatureModule` and consume normalized
-`NexusHudSnapshot` updates from `NexusHudEventBus`. A HUD snapshot can carry health,
-armor points, and durability for helmet, chestplate, leggings, and boots.
+The playable Nexus Bedrock Client is built from the Apache-2.0 LeviLaunchroid Android
+runtime. It supports native mods packaged as `.levipack` (or unpacked native-mod folders)
+and exposes the Preloader SDK / Mod Menu API.
 
-## Runtime capabilities
+Useful developer references:
 
-A module must not activate unless every item in `descriptor.requiredCapabilities`
-is reported by `NexusGameRuntimeBridge.capabilities(context)`.
+- [Android native mod quick start](https://docs.levimc.org/LeviLaunchroid/guide/build)
+- [Preloader Android SDK](https://github.com/LiteLDev/preloader-android)
+- [BedrockTools](https://github.com/QYCottage/BedrockTools), an open-source native mod project
+  with an existing ArmorHUD module and examples of HUD features.
 
-The current adapter, `AndroidInstalledMinecraftBridge`, can only launch the normal
-Android-installed Minecraft package. It does **not** provide:
-- independent side-by-side Bedrock installations;
-- game settings writes or FPS controls;
-- Bedrock/Bed Loader mod activation;
-- game telemetry or an in-game overlay surface.
+The native mod code is C++ and runs inside the game's process. A proper Armor HUD must
+read player equipment/durability from the compatible game runtime and draw through the
+native HUD/overlay API. It cannot be implemented reliably by the Compose launcher screen.
 
-The built-in Armor HUD module is registered as an extension example, but correctly
-reports unavailable until both `HUD_TELEMETRY` and `IN_GAME_OVERLAY` exist.
+## Nexus custom package formats
 
-## Runtime research reference
+Nexus website packages `.bdmod` and `.bdres` remain Nexus-owned formats. They are not
+automatically compatible with Preloader's `.levipack` native-mod format. A future bridge
+must explicitly validate, map, and package supported content; it must never treat arbitrary
+archives as executable native mods.
 
-The current technical reference is [LeviLaunchroid](https://github.com/LiteLDev/LeviLaunchroid)
-and its [Android Preloader SDK](https://github.com/LiteLDev/preloader-android).
-Its Android runtime is a complete launcher/game-loading pipeline, not a small
-Android library that can simply be added to this Compose app. The documented Android
-requirements include ARM64, Android 9/API 28+, an official Google Play Minecraft
-installation (currently 1.21.80 or later), and a native build toolchain with JDK 21+
-and Android NDK/CMake. Its native modules use the Preloader SDK and levipack
-packages; Nexus BDMods/BDRes files are not automatically compatible.
+## Launcher-side API v1
 
-This is the likely integration direction for real isolated APK launching and in-game
-native features, but it requires a separate, tested runtime integration project and
-a review of the upstream license/API. Do not copy the runtime into this app as an
-unverified dependency or claim that simple APK installation provides side-by-side
-version isolation.
+`NexusFeatureRegistry`, `NexusFeatureModule`, `NexusHudFeatureModule`, and
+`NexusHudEventBus` provide a stable app-side registry and typed snapshot contract.
+They are useful for launcher UI and communication, but they do not replace the
+Preloader native mod SDK.
 
-## Future runtime integration boundary
-
-Add a dedicated adapter module for the chosen, legally distributable runtime/loader.
-That adapter should implement `NexusGameRuntimeBridge`, publish validated
-`NexusHudSnapshot` events, and advertise only capabilities it can actually provide.
-Keep proprietary Minecraft binaries out of this repository and do not patch or
-redistribute them. The stock Play Store app does not expose a public API for an
-external launcher to read player armor or draw an in-game HUD.
+The built-in `ArmorHudFeatureModule` remains an example descriptor only. The actual
+in-game Armor HUD is not shipped yet; the next implementation should be a native
+Preloader mod built against the pinned runtime/SDK version.
 
 ## Compatibility rules
 
-- Increment `NEXUS_GAME_EXTENSION_API` only for breaking contract changes.
-- Keep feature IDs stable once published.
-- Validate all external telemetry before publishing it.
-- A missing capability means the feature stays disabled; never silently fake data.
+- Keep feature IDs stable after release.
+- Validate all telemetry and package inputs.
+- Advertise only runtime capabilities the current native bridge really provides.
+- Test native mods against exact Minecraft versions and ARM64 devices before enabling them.
