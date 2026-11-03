@@ -147,8 +147,29 @@ class NexusMixinRegistry(
 data class NexusModContext(
     val modId: String,
     val content: NexusContentRegistry,
-    val mixins: NexusMixinRegistry
+    val mixins: NexusMixinRegistry,
+    val dimensions: NexusDimensionRegistry = NexusDimensionRegistry()
 )
+
+/**
+ * Standard dimension hook names reserved by the Nexus SDK. These are stable
+ * declaration targets only; a runtime must explicitly expose each hook before use.
+ */
+object NexusStandardMixinPoints {
+    val DIMENSION_HOOKS = listOf(
+        NexusMixinPoint("dimension.lifecycle.register", "DimensionRegistry.register", description = "Validate and register a dimension before world start."),
+        NexusMixinPoint("dimension.world.populate", "DimensionWorld.populate", description = "Populate a newly created dimension using the mod's script adapter."),
+        NexusMixinPoint("dimension.player.enter", "DimensionPlayer.enter", description = "Run when a player enters a custom dimension."),
+        NexusMixinPoint("dimension.player.exit", "DimensionPlayer.exit", description = "Run when a player leaves a custom dimension."),
+        NexusMixinPoint("dimension.environment.tick", "DimensionEnvironment.tick", description = "Apply supported environment settings during dimension ticks."),
+        NexusMixinPoint("dimension.hazard.evaluate", "DimensionHazard.evaluate", description = "Evaluate configured environmental hazards for an entity."),
+        NexusMixinPoint("dimension.entity.spawn", "DimensionSpawnRules.evaluate", description = "Evaluate custom dimension spawn rules."),
+        NexusMixinPoint("dimension.player.death", "DimensionRespawn.resolve", description = "Resolve dimension-specific death and respawn rules.")
+    )
+
+    fun createRegistry(additionalPoints: Collection<NexusMixinPoint> = emptyList()) =
+        NexusMixinRegistry(DIMENSION_HOOKS + additionalPoints)
+}
 
 interface NexusModInitializer {
     /** Called by a compatible, trusted mod loader; not called by the launcher today. */
