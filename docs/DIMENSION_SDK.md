@@ -133,10 +133,12 @@ The SDK's `toBedrockDimensionJson()` emits the native document subset:
 - `minecraft:default_biome`;
 - optional `minecraft:clouds` height.
 
-The current Microsoft dimension reference documents height ranges from 16 to 1,024, vertical minimums from -512 to 512, and cloud heights from -512 to 512. It documents only the void generator for the native generation component. This is why Nexus represents populated terrain as a script-driven mode rather than claiming a native noise/terrain generator exists.
+The current Microsoft dimension reference documents height ranges from 16 to 1,024, vertical minimums from -512 to 512, and cloud heights from -512 to 512. It documents only the void generator for the native generation component. The Script API also provides `DimensionRegistry.registerCustomDimension(typeId)`, which must run during the system startup event and creates a void-generator dimension. Microsoft's current custom-dimension scripting tutorial labels this API path experimental. This is why Nexus represents populated terrain as a script-driven mode rather than claiming a native noise/terrain generator exists, and why the eventual runtime adapter must check the exact Minecraft/Script API version before enabling it.
 
 References:
 - [Microsoft Learn: dimension components](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/dimensionreference/examples/dimensioncomponents/components?view=minecraft-bedrock-stable)
+- [Microsoft Learn: DimensionRegistry Script API](https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/dimensionregistry?view=minecraft-bedrock-experimental)
+- [Microsoft Learn: custom dimension scripting tutorial](https://learn.microsoft.com/en-us/minecraft/creator/documents/scripting/custom-dimension-api-tutorial?view=minecraft-bedrock-stable)
 - [Microsoft Learn: dimension document](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/dimensionreference/examples/dimensioncomponents/dimensiondocument?view=minecraft-bedrock-stable)
 - [Microsoft Learn: 1.26.50 update notes](https://learn.microsoft.com/en-us/minecraft/creator/documents/update1.26.50?view=minecraft-bedrock-stable)
 
