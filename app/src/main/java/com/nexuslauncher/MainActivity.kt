@@ -50,6 +50,8 @@ private val Surface2 = Color(0xFF24262C)
 private val Red = Color(0xFFE54857)
 private val Muted = Color(0xFF9B9DA6)
 private const val MINECRAFT_PACKAGE = "com.mojang.minecraftpe"
+private const val NEXUS_RUNTIME_PACKAGE = "com.nexuslauncher.client"
+private const val LEGACY_APK_ARCHIVE_URL = "https://www.apksum.com/app/minecraft/com.mojang.minecraftpe"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,6 +82,19 @@ private fun NexusApp() {
     var tab by remember { mutableStateOf(Tab.Home) }
     var modTargetVersion by remember { mutableStateOf<String?>(null) }
     var modTargetMode by remember { mutableStateOf("traditional") }
+    val launchBedrockClient: () -> Unit = {
+        val intent = context.packageManager.getLaunchIntentForPackage(NEXUS_RUNTIME_PACKAGE)
+        if (intent != null) {
+            runCatching { context.startActivity(intent) }
+                .onFailure { Toast.makeText(context, "Could not open the Nexus Bedrock Client.", Toast.LENGTH_LONG).show() }
+        } else {
+            Toast.makeText(
+                context,
+                "Install the separate Nexus Bedrock Client APK to use managed Minecraft versions.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
     Scaffold(containerColor = Bg, bottomBar = {
         NavigationBar(containerColor = Color(0xFF17181C), tonalElevation = 0.dp) {
             Tab.entries.forEach { item ->
@@ -101,7 +116,7 @@ private fun NexusApp() {
     }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when(tab) {
-                Tab.Home -> HomeScreen({ tab = Tab.Versions }, { tab = Tab.Mods }, launchMinecraft)
+                Tab.Home -> HomeScreen({ tab = Tab.Versions }, { tab = Tab.Mods }, launchMinecraft, launchBedrockClient)
                 Tab.Versions -> VersionsScreen(onOpenModLibrary = { version, mode ->
                     modTargetVersion = version
                     modTargetMode = mode
@@ -141,9 +156,17 @@ private fun Header(subtitle: String) {
 private fun Title(text: String) { Text(text, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
 
 @Composable
-private fun HomeScreen(versions: () -> Unit, mods: () -> Unit, launchMinecraft: () -> Unit) {
+private fun HomeScreen(
+    versions: () -> Unit,
+    mods: () -> Unit,
+    launchMinecraft: () -> Unit,
+    launchBedrockClient: () -> Unit
+) {
     val context = LocalContext.current
     val minecraftInstalled = getInstalledMinecraftVersion(context) != null
+    val runtimeInstalled = remember {
+        runCatching { context.packageManager.getPackageInfo(NEXUS_RUNTIME_PACKAGE, 0) }.isSuccess
+    }
     Page {
         Header("Minecraft Bedrock companion")
         Text("Welcome back.", fontSize = 29.sp, fontWeight = FontWeight.Bold)
@@ -155,16 +178,28 @@ private fun HomeScreen(versions: () -> Unit, mods: () -> Unit, launchMinecraft: 
             Button(onClick = versions, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
                 Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Manage versions", fontWeight = FontWeight.Bold)
             }
+            Button(
+                onClick = launchBedrockClient,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(13.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Red)
+            ) {
+                Icon(Icons.Default.SportsEsports, null); Spacer(Modifier.width(8.dp))
+                Text(if (runtimeInstalled) "Open Nexus Bedrock Client" else "Install Bedrock Client APK", fontWeight = FontWeight.Bold)
+            }
+            if (!runtimeInstalled) {
+                Text("The Bedrock Client is a separate APK containing the real multi-version game runtime. Install it once, then open it here.", color = Muted, fontSize = 11.sp)
+            }
             if (minecraftInstalled) {
                 OutlinedButton(
                     onClick = launchMinecraft,
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
                     shape = RoundedCornerShape(13.dp)
                 ) {
-                    Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Launch Minecraft")
+                    Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Launch system Minecraft directly")
                 }
             } else {
-                Text("Install Minecraft from Google Play to enable one-tap launch here.", color = Muted, fontSize = 11.sp)
+                Text("Install a licensed Minecraft copy from Google Play to enable the Bedrock Client runtime.", color = Muted, fontSize = 11.sp)
             }
             Text("Minecraft keeps its normal touch-screen controls.", color = Muted, fontSize = 11.sp)
         }
@@ -441,7 +476,20 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
     Page {
         Header("Minecraft Pocket Edition")
         Title("Version manager")
-        Text("Use Google Play for the current official game. For a legacy version, import an APK you are licensed to use; Nexus does not host or redistribute Minecraft game files.", color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
+        Text("Use the Nexus Bedrock Client for imported versions, isolated game data and native mod loading. The companion app keeps Nexus community and version-source shortcuts.", color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
+        OutlinedButton(
+            onClick = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LEGACY_APK_ARCHIVE_URL))) }
+                    .onFailure { importMessage = "Could not open the third-party APK archive." }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.History, null); Spacer(Modifier.width(7.dp)); Text("Browse Minecraft version archive")
+        }
+        Text(
+            "Third-party archive; Nexus cannot certify its files. Import inside Nexus Bedrock Client to check the APK signing certificate against your installed Play Store Minecraft copy. Builds before 1.21.80 are experimental.",
+            color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Surface1).padding(17.dp),
