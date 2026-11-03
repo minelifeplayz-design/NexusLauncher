@@ -20,6 +20,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.viewinterop.AndroidView
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.DownloadListener
+import android.webkit.URLUtil
+import android.webkit.CookieManager
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -564,6 +570,63 @@ private fun ModsScreen(targetVersion: String?) {
                         settings.useWideViewPort = true
                         settings.loadWithOverviewMode = true
                         webViewClient = WebViewClient()
+                        setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                            val version = targetVersion
+                            if (version == null) {
+                                Toast.makeText(viewContext, "Open a version's settings first so Nexus knows where to store this mod.", Toast.LENGTH_LONG).show()
+                            } else if (!url.startsWith("https://", ignoreCase = true)) {
+                                Toast.makeText(viewContext, "Only secure HTTPS downloads are allowed.", Toast.LENGTH_LONG).show()
+                            } else {
+                                val traditional = source == "CurseForge"
+                                val folderName = if (traditional) "traditional-addons" else "bedloader"
+                                val allowedExtensions = if (traditional) listOf(".mcpack", ".mcaddon", ".mcworld", ".zip") else listOf(".bdmod", ".bdres")
+                                val guessedName = URLUtil.guessFileName(url, contentDisposition, mimeType)
+                                if (allowedExtensions.none { guessedName.lowercase().endsWith(it) }) {
+                                    Toast.makeText(viewContext, "Unsupported file type for this library.", Toast.LENGTH_LONG).show()
+                                } else {
+                                    Thread {
+                                        val result = runCatching {
+                                            val connection = java.net.URL(url).openConnection()
+                                            connection.connectTimeout = 15000
+                                            connection.readTimeout = 30000
+                                            connection.setRequestProperty("User-Agent", userAgent)
+                                            CookieManager.getInstance().getCookie(url)?.let { connection.setRequestProperty("Cookie", it) }
+                                            connection.connect()
+                                            require(connection.url.protocol.equals("https", ignoreCase = true)) { "Download redirected away from HTTPS." }
+                                            val maxBytes = 250L * 1024L * 1024L
+                                            require(connection.contentLengthLong <= maxBytes || connection.contentLengthLong < 0) { "File exceeds the 250 MB safety limit." }
+                                            val directory = java.io.File(viewContext.filesDir, "instances/$version/mods/$folderName")
+                                            check(directory.exists() || directory.mkdirs()) { "Could not create the version mod folder." }
+                                            val safeName = guessedName.substringAfterLast('/').substringAfterLast('\\\\').replace(Regex("[^A-Za-z0-9._ -]"), "_")
+                                            require(allowedExtensions.any { safeName.lowercase().endsWith(it) }) { "Unsupported filename." }
+                                            val destination = java.io.File(directory, safeName)
+                                            var total = 0L
+                                            connection.getInputStream().use { input ->
+                                                destination.outputStream().use { output ->
+                                                    val buffer = ByteArray(64 * 1024)
+                                                    while (true) {
+                                                        val count = input.read(buffer)
+                                                        if (count < 0) break
+                                                        total += count
+                                                        require(total <= maxBytes) { "File exceeds the 250 MB safety limit." }
+                                                        output.write(buffer, 0, count)
+                                                    }
+                                                }
+                                            }
+                                            destination.name
+                                        }
+                                        Handler(Looper.getMainLooper()).post {
+                                            result.onSuccess { name ->
+                                                Toast.makeText(viewContext, "Saved $name to Minecraft $version's $folderName folder.", Toast.LENGTH_LONG).show()
+                                            }.onFailure { error ->
+                                                val failure = error.message ?: "unknown error"
+                                                Toast.makeText(viewContext, "Download failed: $failure", Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    }.start()
+                                }
+                            }
+                        }
                         tag = pageUrl
                         loadUrl(pageUrl)
                     }
