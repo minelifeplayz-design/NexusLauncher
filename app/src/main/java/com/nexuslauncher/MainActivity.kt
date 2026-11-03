@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -168,6 +171,8 @@ private val demoVersions = listOf(
 private fun VersionsScreen() {
     val states = remember { mutableStateMapOf("1.21.80" to "Installed") }
     val launchMessages = remember { mutableStateMapOf<String, String>() }
+    val bedLoaderByVersion = remember { mutableStateMapOf<String, Boolean>() }
+    var selectedSettingsVersion by remember { mutableStateOf<String?>(null) }
     var channel by remember { mutableStateOf("All") }
 
     Page {
@@ -207,6 +212,8 @@ private fun VersionsScreen() {
                 version = version,
                 status = status,
                 launchMessage = launchMessages[version.version],
+                bedLoaderEnabled = bedLoaderByVersion[version.version] ?: false,
+                onSettings = { selectedSettingsVersion = version.version },
                 onInstallStep = {
                     states[version.version] = when (status) {
                         "Available" -> "Downloading"
@@ -223,8 +230,28 @@ private fun VersionsScreen() {
         }
 
         Text("INSTALLATION TOOLS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        Quick(Icons.Default.Tune, "Per-version settings", "Choose Bed Loader independently") {}
         Quick(Icons.Default.History, "Version history", "Installed and available versions") {}
+        selectedSettingsVersion?.let { versionName ->
+            AlertDialog(
+                onDismissRequest = { selectedSettingsVersion = null },
+                title = { Text("Minecraft $versionName") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Choose the mod mode for this installation. Other versions keep their own settings.", color = Muted)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Bed Loader mode", fontWeight = FontWeight.SemiBold)
+                                Text(if (bedLoaderByVersion[versionName] == true) "Nexus BDMods and BDRes" else "Traditional Bedrock add-ons", color = Muted, fontSize = 12.sp)
+                            }
+                            Switch(checked = bedLoaderByVersion[versionName] ?: false, onCheckedChange = { bedLoaderByVersion[versionName] = it }, colors = SwitchDefaults.colors(checkedTrackColor = Red))
+                        }
+                        Text("Prototype setting: mode selection is UI-only and is not yet applied to Minecraft.", color = Muted, fontSize = 11.sp)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { selectedSettingsVersion = null }) { Text("Done", color = Red) },
+                containerColor = Surface1
+            )
+        }
     }
 }
 
@@ -233,6 +260,8 @@ private fun VersionCard(
     version: VersionEntry,
     status: String,
     launchMessage: String?,
+    bedLoaderEnabled: Boolean,
+    onSettings: () -> Unit,
     onInstallStep: () -> Unit,
     onLaunch: () -> Unit
 ) {
@@ -301,7 +330,7 @@ private fun VersionCard(
                     Spacer(Modifier.width(6.dp))
                     Text("Launch")
                 }
-                OutlinedButton(onClick = {}, modifier = Modifier.height(44.dp), shape = RoundedCornerShape(12.dp)) {
+                OutlinedButton(onClick = onSettings, modifier = Modifier.height(44.dp), shape = RoundedCornerShape(12.dp)) {
                     Icon(Icons.Default.Settings, null)
                 }
             } else {
@@ -332,27 +361,57 @@ private fun VersionCard(
 
 @Composable
 private fun ModsScreen() {
+    var source by remember { mutableStateOf("Nexus Website") }
     var filter by remember { mutableStateOf("All") }
+    val pageUrl = if (source == "CurseForge") "https://www.curseforge.com/minecraft-bedrock" else "https://green-mode-8e0a.nexus-launcher.workers.dev"
     Page {
         Header("Community content")
         Title("Mod library")
-        Text("Discover content built for the Bed Loader ecosystem.", color = Muted, fontSize = 14.sp)
+        Text("Choose where to discover content. Each source has its own catalogue.", color = Muted, fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("All", "BDMods", "BDRes").forEach { item ->
-                FilterChip(selected = filter == item, onClick = { filter = item }, label = { Text(item) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Red.copy(alpha = .15f)))
+            listOf("CurseForge", "Nexus Website").forEach { item ->
+                FilterChip(selected = source == item, onClick = { source = item }, label = { Text(item) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Red.copy(alpha = .18f)))
             }
         }
-        Placeholder(if (filter == "BDRes") Icons.Default.Palette else Icons.Default.Extension,
-            if (filter == "BDRes") "BDRes library" else "BDMods library",
-            "The library will connect to the Nexus website API when the backend and publishing system are ready.")
-        Text("Normal Bedrock content will be discovered through CurseForge in the launcher. Nexus is reserved for BDMods and BDRes.", color = Muted, fontSize = 12.sp)
+        if (source == "Nexus Website") {
+            Text("NEXUS LIBRARY", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("All", "BDMods", "BDRes").forEach { item ->
+                    FilterChip(selected = filter == item, onClick = { filter = item }, label = { Text(item) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Red.copy(alpha = .15f)))
+                }
+            }
+            Text(when (filter) { "BDMods" -> "Browse Nexus gameplay and mechanics mods."; "BDRes" -> "Browse Nexus visual resource packs."; else -> "Browse BDMods and BDRes from the Nexus community." }, color = Muted, fontSize = 12.sp)
+        } else {
+            Text("CURSEFORGE · TRADITIONAL BEDROCK CONTENT", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            Text("Browse CurseForge's Bedrock catalogue. Direct in-launcher importing and install routing will be added after official API integration is configured.", color = Muted, fontSize = 12.sp)
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface1).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (source == "CurseForge") Icons.Default.Public else Icons.Default.Language, null, tint = Red)
+                Text(if (source == "CurseForge") "CurseForge catalogue" else "Nexus Launcher website", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            }
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().height(560.dp).clip(RoundedCornerShape(12.dp)),
+                factory = { context -> WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    webViewClient = WebViewClient()
+                    tag = pageUrl
+                    loadUrl(pageUrl)
+                } },
+                update = { webView -> if (webView.tag != pageUrl) { webView.tag = pageUrl; webView.loadUrl(pageUrl) } }
+            )
+        }
+        Text("Current stage: websites are embedded for browsing. Download-to-install handling, CurseForge API access, and Nexus catalogue API filters are not connected yet.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
     }
 }
 
 @Composable
 private fun SettingsScreen() {
-    var bedLoader by remember { mutableStateOf(false) }
     Page {
         Header("Personalize your launcher")
         Title("Settings")
@@ -360,14 +419,7 @@ private fun SettingsScreen() {
         Text("GENERAL", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Quick(Icons.Default.DarkMode, "Appearance", "Dark charcoal theme") {}
         Text("MODDING", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Surface1).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Extension, null, tint = Red)
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text("Bed Loader", fontWeight = FontWeight.SemiBold)
-                Text("UI preview only; runtime not connected", color = Muted, fontSize = 11.sp)
-            }
-            Switch(checked = bedLoader, onCheckedChange = { bedLoader = it }, colors = SwitchDefaults.colors(checkedTrackColor = Red))
-        }
+        Quick(Icons.Default.Extension, "Per-version mod mode", "Configure Bed Loader inside each version card") { }
         Text("ACCOUNT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Quick(Icons.Default.Person, "Nexus account", "Cloud account connection coming later") {}
         Text("ABOUT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
