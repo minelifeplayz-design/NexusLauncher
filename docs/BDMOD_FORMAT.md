@@ -71,3 +71,12 @@ A dimension file under `data/dimensions/` uses the Nexus dimension schema (see [
 Creators still author and distribute one `.bdmod`. Nexus may translate the native-compatible part to the Bedrock dimension document and prepare script/runtime inputs internally. That internal translation does not change the creator-facing package into separate resource and behavior pack downloads.
 
 Dimension scripts are untrusted mod content. The package validator only checks that a referenced population entrypoint is a safe path under `scripts/`; it does not execute JavaScript. Script execution and each gameplay capability must be implemented and advertised by a compatible runtime adapter.
+
+
+## Mobile project building and language toolchains
+
+The Android launcher now includes a **Build** tab. Creators can generate a starter project, import an ordinary folder using Android's folder picker, build a validated `.bdmod`, inspect source-language status and export the artifact. See [BDMod Build Pipeline](BDMOD_BUILD_PIPELINE.md) for the project layout, toolchain adapter contract and implementation status.
+
+The project format is language-neutral and can carry JavaScript, TypeScript, Java, Kotlin, C/C++, C#, Rust, GLSL-style shader source, data definitions and ordinary assets. The current built-in compiler milestone validates and packages these files; it does **not** ship compilers for every language. Languages requiring a compiler are marked as needing a toolchain until a compatible adapter is installed. Native executable files remain blocked from ordinary `.bdmod` packages until Nexus has a trusted, ABI-aware runtime extension loader.
+
+A successful package build means the archive passed structural validation. It does not mean the Bedrock runtime can execute every included script, class, native module or shader.
