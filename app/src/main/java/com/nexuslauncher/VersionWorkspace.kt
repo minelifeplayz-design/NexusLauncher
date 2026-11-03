@@ -1,6 +1,9 @@
 package com.nexuslauncher
 
 import android.content.Context
+import android.app.ActivityManager
+import android.os.Build
+import android.os.PowerManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -30,6 +33,31 @@ import java.io.File
 @Composable
 internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary: (String) -> Unit) {
     val context = LocalContext.current
+    val activityManager = remember { context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager }
+    val memoryInfo = remember { ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) } }
+    val availableRamGb = memoryInfo.availMem / (1024.0 * 1024.0 * 1024.0)
+    val totalRamGb = memoryInfo.totalMem / (1024.0 * 1024.0 * 1024.0)
+    val thermalStatus = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            when (power.currentThermalStatus) {
+                PowerManager.THERMAL_STATUS_NONE -> "Normal"
+                PowerManager.THERMAL_STATUS_LIGHT -> "Slightly warm"
+                PowerManager.THERMAL_STATUS_MODERATE -> "Warm · reduce load"
+                PowerManager.THERMAL_STATUS_SEVERE -> "Hot · lower load and cool down"
+                PowerManager.THERMAL_STATUS_CRITICAL,
+                PowerManager.THERMAL_STATUS_EMERGENCY,
+                PowerManager.THERMAL_STATUS_SHUTDOWN -> "Critical heat · stop and cool down"
+                else -> "Unknown"
+            }
+        } else "Unavailable on this Android version"
+    }
+    val recommendedPreset = when {
+        thermalStatus.contains("Critical") || thermalStatus.contains("Hot") -> "Battery saver"
+        availableRamGb < 1.5 -> "Performance"
+        availableRamGb < 3.0 -> "Balanced"
+        else -> "Quality"
+    }
     val prefs = remember(version) { context.getSharedPreferences("nexus_profile_$version", Context.MODE_PRIVATE) }
     var mode by remember(version) { mutableStateOf(prefs.getString("mode", "traditional") ?: "traditional") }
     var preset by remember(version) { mutableStateOf(prefs.getString("preset", "Balanced") ?: "Balanced") }
@@ -124,6 +152,18 @@ internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary
                 message?.let { Text(it, color = muted, fontSize = 11.sp) }
                 Text("Stored files: ${files.size}", color = muted, fontSize = 12.sp)
                 files.take(8).forEach { Text("• $it", color = Color(0xFF66D19E), fontSize = 11.sp) }
+            }
+        }
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("DEVICE-AWARE OPTIMIZATION", color = red, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("Available RAM: ${String.format(java.util.Locale.US, "%.1f", availableRamGb)} GB of ${String.format(java.util.Locale.US, "%.1f", totalRamGb)} GB", color = Color.White, fontSize = 13.sp)
+                Text("Thermal status: $thermalStatus", color = if (thermalStatus.contains("Critical") || thermalStatus.contains("Hot")) Color(0xFFFF8A65) else muted, fontSize = 12.sp)
+                Text("Suggested profile: $recommendedPreset", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                OutlinedButton(onClick = { applyPreset(recommendedPreset) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.width(6.dp)); Text("Apply recommended profile")
+                }
+                Text("This reads Android device memory and thermal status. It does not measure Minecraft FPS or force the game to change settings.", color = muted, fontSize = 11.sp)
             }
         }
         item {
