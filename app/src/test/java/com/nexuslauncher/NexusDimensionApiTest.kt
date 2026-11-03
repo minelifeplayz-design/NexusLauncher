@@ -17,8 +17,8 @@ class NexusDimensionApiTest {
 
     @Test
     fun allDangerPresetsAreAvailableAndBounded() {
-        NexusDimensionDangerLevel.entries.forEach { level ->
-            val profile = NexusDimensionDangerProfile.preset(level)
+        NexusDimensionSurvivalLevel.entries.forEach { level ->
+            val profile = NexusDimensionSurvivalProfile.preset(level)
             assertEquals(level, profile.level)
             assertTrue(profile.threatMultiplier in 0f..10f)
             assertTrue(profile.hostileSpawnMultiplier in 0f..10f)
@@ -27,12 +27,12 @@ class NexusDimensionApiTest {
             assertTrue(profile.maxHostileEntities in 0..256)
         }
 
-        val safe = NexusDimensionDangerProfile.preset(NexusDimensionDangerLevel.SAFE)
+        val safe = NexusDimensionSurvivalProfile.preset(NexusDimensionSurvivalLevel.SAFE)
         assertFalse(safe.allowHostileSpawns)
         assertEquals(0, safe.maxHostileEntities)
 
-        val lethal = NexusDimensionDangerProfile.preset(NexusDimensionDangerLevel.LETHAL)
-        assertTrue(lethal.mobDamageMultiplier > NexusDimensionDangerProfile.preset(NexusDimensionDangerLevel.HIGH).mobDamageMultiplier)
+        val lethal = NexusDimensionSurvivalProfile.preset(NexusDimensionSurvivalLevel.LETHAL)
+        assertTrue(lethal.mobDamageMultiplier > NexusDimensionSurvivalProfile.preset(NexusDimensionSurvivalLevel.HIGH).mobDamageMultiplier)
     }
 
     @Test
@@ -40,14 +40,14 @@ class NexusDimensionApiTest {
         val dimension = NexusDimensionDefinition(
             id = NexusResourceId("obsidian", "ashen_wastes"),
             displayName = "Ashen Wastes",
-            survival = NexusDimensionDangerProfile.preset(NexusDimensionDangerLevel.LETHAL).copy(
+            survival = NexusDimensionSurvivalProfile.preset(NexusDimensionSurvivalLevel.LETHAL).copy(
                 ambientDamagePerSecond = 0.0f,
                 mobDamageMultiplier = 1.25f,
                 maxHostileEntities = 48
             )
         )
 
-        assertEquals(NexusDimensionDangerLevel.LETHAL, dimension.survival.level)
+        assertEquals(NexusDimensionSurvivalLevel.LETHAL, dimension.survival.level)
         assertEquals(0.0f, dimension.survival.ambientDamagePerSecond)
         assertEquals(1.25f, dimension.survival.mobDamageMultiplier)
         assertEquals(48, dimension.survival.maxHostileEntities)
@@ -66,12 +66,12 @@ class NexusDimensionApiTest {
                     NexusDimensionAdvancedFeature.PORTAL_NETWORKS
                 )
             ),
-            survival = NexusDimensionDangerProfile.preset(NexusDimensionDangerLevel.SAFE)
+            survival = NexusDimensionSurvivalProfile.preset(NexusDimensionSurvivalLevel.SAFE)
         )
 
         assertEquals(NexusDimensionAdvancementTier.TRANSCENDENT, peacefulTranscendent.advancement.tier)
         assertEquals(3, peacefulTranscendent.advancement.features.size)
-        assertEquals(NexusDimensionDangerLevel.SAFE, peacefulTranscendent.survival.level)
+        assertEquals(NexusDimensionSurvivalLevel.SAFE, peacefulTranscendent.survival.level)
         assertFalse(peacefulTranscendent.survival.allowHostileSpawns)
         val requirements = peacefulTranscendent.requiredRuntimeCapabilities()
         assertTrue(NexusDimensionRuntimeCapability.MULTI_LAYERED_REALITY in requirements)
@@ -97,7 +97,7 @@ class NexusDimensionApiTest {
     fun legacyDangerJsonRemainsReadable() {
         val legacy = """{"schemaVersion":1,"id":"nexus:legacy","name":"Legacy","danger":{"level":"safe","allowHostileSpawns":false,"maxHostileEntities":0}}"""
         val dimension = NexusDimensionDefinition.fromNexusJson(legacy)
-        assertEquals(NexusDimensionDangerLevel.SAFE, dimension.survival.level)
+        assertEquals(NexusDimensionSurvivalLevel.SAFE, dimension.survival.level)
         assertFalse(dimension.survival.allowHostileSpawns)
     }
 
