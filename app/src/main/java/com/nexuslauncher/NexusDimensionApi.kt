@@ -1,0 +1,312 @@
+package com.nexuslauncher
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
+
+enum class NexusDimensionGenerator { VOID }
+enum class NexusDimensionTerrainMode { VOID, SCRIPTED_BLOCKS }
+enum class NexusDimensionWeather { CLEAR, RAIN, THUNDER, DYNAMIC }
+enum class NexusDimensionDangerLevel { SAFE, LOW, MODERATE, HIGH, EXTREME, LETHAL }
+enum class NexusDimensionHazardType { HEAT, COLD, TOXIC_AIR, RADIATION, VOID, CURSE, ELECTRIC_STORM, LOW_OXYGEN }
+enum class NexusDimensionRespawnPolicy { KEEP_IN_DIMENSION, RETURN_TO_OVERWORLD, RETURN_TO_ENTRY, USE_WORLD_SPAWN }
+enum class NexusDimensionDeathPenalty { VANILLA, KEEP_INVENTORY, DROP_ALL, DROP_EQUIPPED_ONLY }
+
+data class NexusDimensionEnvironment(
+    val weather: NexusDimensionWeather = NexusDimensionWeather.DYNAMIC,
+    val dayCycleEnabled: Boolean = true,
+    val timeOfDay: Int = 6000,
+    val gravityMultiplier: Float = 1.0f,
+    val fogColor: String = "#607080",
+    val fogStart: Float = 0f,
+    val fogEnd: Float = 128f,
+    val ambientSound: NexusResourceId? = null
+) {
+    init {
+        require(timeOfDay in 0..23999)
+        require(gravityMultiplier.isFinite() && gravityMultiplier in 0.1f..3.0f)
+        require(fogColor.matches(Regex("#[0-9A-Fa-f]{6}")))
+        require(fogStart.isFinite() && fogEnd.isFinite() && fogStart >= 0f && fogEnd > fogStart && fogEnd <= 2048f)
+    }
+}
+
+data class NexusDimensionHazard(
+    val id: String,
+    val type: NexusDimensionHazardType,
+    val damagePerSecond: Float,
+    val intervalTicks: Int = 20,
+    val minY: Int? = null,
+    val maxY: Int? = null,
+    val requiresExposure: Boolean = true
+) {
+    init {
+        require(id.matches(Regex("[a-z0-9][a-z0-9._-]{1,63}")))
+        require(damagePerSecond.isFinite() && damagePerSecond in 0f..100f)
+        require(intervalTicks in 1..72000)
+        require(minY == null || minY in -512..512)
+        require(maxY == null || maxY in -512..512)
+        require(minY == null || maxY == null || maxY >= minY)
+    }
+}
+
+data class NexusDimensionDangerProfile(
+    val level: NexusDimensionDangerLevel = NexusDimensionDangerLevel.MODERATE,
+    val threatMultiplier: Float = 1f,
+    val hostileSpawnMultiplier: Float = 1f,
+    val mobHealthMultiplier: Float = 1f,
+    val mobDamageMultiplier: Float = 1f,
+    val ambientDamagePerSecond: Float = 0f,
+    val maxHostileEntities: Int = 70,
+    val allowHostileSpawns: Boolean = true,
+    val respawnPolicy: NexusDimensionRespawnPolicy = NexusDimensionRespawnPolicy.RETURN_TO_ENTRY,
+    val deathPenalty: NexusDimensionDeathPenalty = NexusDimensionDeathPenalty.VANILLA,
+    val hazards: List<NexusDimensionHazard> = emptyList()
+) {
+    init {
+        listOf(threatMultiplier, hostileSpawnMultiplier, mobHealthMultiplier, mobDamageMultiplier)
+            .forEach { require(it.isFinite() && it in 0f..10f) }
+        require(ambientDamagePerSecond.isFinite() && ambientDamagePerSecond in 0f..100f)
+        require(maxHostileEntities in 0..256)
+        require(hazards.size <= 32 && hazards.map { it.id }.distinct().size == hazards.size)
+    }
+
+    companion object {
+        /** Starting presets only: creators can override every individual number afterwards. */
+        fun preset(level: NexusDimensionDangerLevel) = when (level) {
+            NexusDimensionDangerLevel.SAFE -> NexusDimensionDangerProfile(level, 0f, 0f, 1f, 1f, 0f, 0, false)
+            NexusDimensionDangerLevel.LOW -> NexusDimensionDangerProfile(level, .75f, .5f, .9f, .85f, 0f, 35)
+            NexusDimensionDangerLevel.MODERATE -> NexusDimensionDangerProfile(level)
+            NexusDimensionDangerLevel.HIGH -> NexusDimensionDangerProfile(level, 1.5f, 1.5f, 1.35f, 1.5f, .1f, 100)
+            NexusDimensionDangerLevel.EXTREME -> NexusDimensionDangerProfile(level, 2.5f, 2.25f, 2f, 2.5f, .35f, 150)
+            NexusDimensionDangerLevel.LETHAL -> NexusDimensionDangerProfile(
+                level, 4f, 3f, 3f, 4f, 1f, 200, true, NexusDimensionRespawnPolicy.RETURN_TO_OVERWORLD
+            )
+        }
+    }
+}
+
+data class NexusDimensionSpawnRule(
+    val entityId: NexusResourceId,
+    val weight: Int,
+    val minGroupSize: Int = 1,
+    val maxGroupSize: Int = 4,
+    val minY: Int? = null,
+    val maxY: Int? = null
+) {
+    init {
+        require(weight in 1..10000)
+        require(minGroupSize in 1..64 && maxGroupSize in minGroupSize..64)
+        require(minY == null || minY in -512..512)
+        require(maxY == null || maxY in -512..512)
+        require(minY == null || maxY == null || maxY >= minY)
+    }
+}
+
+data class NexusDimensionTravelProfile(
+    val entryEnabled: Boolean = true,
+    val exitEnabled: Boolean = true,
+    val requiresUnlock: Boolean = false,
+    val entryItem: NexusResourceId? = null,
+    val returnDimension: NexusResourceId? = NexusResourceId("minecraft", "overworld")
+)
+
+/**
+ * Rich Nexus authoring model. Bedrock's native custom-dimension document currently
+ * exposes void generation, height, default biome and cloud height; the other
+ * settings require a compatible game-side runtime adapter.
+ */
+data class NexusDimensionDefinition(
+    val id: NexusResourceId,
+    val displayName: String,
+    val description: String = "",
+    val generator: NexusDimensionGenerator = NexusDimensionGenerator.VOID,
+    val terrainMode: NexusDimensionTerrainMode = NexusDimensionTerrainMode.VOID,
+    val populationEntrypoint: String? = null,
+    val minY: Int = -64,
+    val heightRange: Int = 384,
+    val defaultBiome: NexusResourceId = NexusResourceId("minecraft", "plains"),
+    val cloudHeight: Int? = 128,
+    val environment: NexusDimensionEnvironment = NexusDimensionEnvironment(),
+    val danger: NexusDimensionDangerProfile = NexusDimensionDangerProfile(),
+    val spawnRules: List<NexusDimensionSpawnRule> = emptyList(),
+    val travel: NexusDimensionTravelProfile = NexusDimensionTravelProfile()
+) {
+    init {
+        require(id.namespace != "minecraft") { "The minecraft namespace is reserved." }
+        require(displayName.isNotBlank() && displayName.length <= 100 && description.length <= 1000)
+        require(minY in -512..512 && heightRange in 16..1024 && minY + heightRange <= 512)
+        require(cloudHeight == null || cloudHeight in -512..512)
+        require(spawnRules.size <= 128 && spawnRules.map { it.entityId }.distinct().size == spawnRules.size)
+        if (terrainMode == NexusDimensionTerrainMode.SCRIPTED_BLOCKS) require(populationEntrypoint != null)
+        populationEntrypoint?.let { path ->
+            require(path.startsWith("scripts/") && !path.startsWith("/") && !path.contains('\\') &&
+                path.split('/').none { it.isBlank() || it == "." || it == ".." } &&
+                path.endsWith(".js", ignoreCase = true)) {
+                "Population entrypoint must be a safe .js path under scripts/."
+            }
+        }
+    }
+
+    /** Native Bedrock JSON subset; the runtime adapter owns its internal installation path. */
+    fun toBedrockDimensionJson(formatVersion: String = "1.26.50"): JSONObject {
+        require(formatVersion.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")))
+        val components = JSONObject()
+            .put("minecraft:generation", JSONObject().put("generator_type", "void"))
+            .put("minecraft:dimension_height", JSONObject().put("min_y", minY).put("height_range", heightRange))
+            .put("minecraft:default_biome", JSONObject().put("biome", defaultBiome.toString()))
+        cloudHeight?.let { components.put("minecraft:clouds", JSONObject().put("height", it)) }
+        return JSONObject().put("format_version", formatVersion).put(
+            "minecraft:dimension",
+            JSONObject().put("description", JSONObject().put("identifier", id.toString()))
+                .put("components", components)
+        )
+    }
+
+    fun toNexusJson(): JSONObject {
+        val hazards = JSONArray()
+        danger.hazards.forEach { h ->
+            hazards.put(JSONObject().put("id", h.id).put("type", h.type.name.lowercase())
+                .put("damagePerSecond", h.damagePerSecond.toDouble()).put("intervalTicks", h.intervalTicks)
+                .put("requiresExposure", h.requiresExposure).putNullable("minY", h.minY).putNullable("maxY", h.maxY))
+        }
+        val spawns = JSONArray()
+        spawnRules.forEach { s ->
+            spawns.put(JSONObject().put("entity", s.entityId.toString()).put("weight", s.weight)
+                .put("minGroupSize", s.minGroupSize).put("maxGroupSize", s.maxGroupSize)
+                .putNullable("minY", s.minY).putNullable("maxY", s.maxY))
+        }
+        val environmentJson = JSONObject().put("weather", environment.weather.name.lowercase())
+            .put("dayCycleEnabled", environment.dayCycleEnabled).put("timeOfDay", environment.timeOfDay)
+            .put("gravityMultiplier", environment.gravityMultiplier.toDouble()).put("fogColor", environment.fogColor)
+            .put("fogStart", environment.fogStart.toDouble()).put("fogEnd", environment.fogEnd)
+        environment.ambientSound?.let { environmentJson.put("ambientSound", it.toString()) }
+        val dangerJson = JSONObject().put("level", danger.level.name.lowercase())
+            .put("threatMultiplier", danger.threatMultiplier.toDouble())
+            .put("hostileSpawnMultiplier", danger.hostileSpawnMultiplier.toDouble())
+            .put("mobHealthMultiplier", danger.mobHealthMultiplier.toDouble())
+            .put("mobDamageMultiplier", danger.mobDamageMultiplier.toDouble())
+            .put("ambientDamagePerSecond", danger.ambientDamagePerSecond.toDouble())
+            .put("maxHostileEntities", danger.maxHostileEntities).put("allowHostileSpawns", danger.allowHostileSpawns)
+            .put("respawnPolicy", danger.respawnPolicy.name.lowercase())
+            .put("deathPenalty", danger.deathPenalty.name.lowercase()).put("hazards", hazards)
+        val terrainJson = JSONObject().put("mode", terrainMode.name.lowercase())
+        populationEntrypoint?.let { terrainJson.put("populationEntrypoint", it) }
+        val travelJson = JSONObject().put("entryEnabled", travel.entryEnabled)
+            .put("exitEnabled", travel.exitEnabled).put("requiresUnlock", travel.requiresUnlock)
+        travel.entryItem?.let { travelJson.put("entryItem", it.toString()) }
+        travel.returnDimension?.let { travelJson.put("returnDimension", it.toString()) }
+
+        return JSONObject().put("schemaVersion", 1).put("id", id.toString()).put("name", displayName)
+            .put("description", description).put("generator", generator.name.lowercase())
+            .put("minY", minY).put("heightRange", heightRange).put("defaultBiome", defaultBiome.toString())
+            .putNullable("cloudHeight", cloudHeight).put("terrain", terrainJson)
+            .put("environment", environmentJson).put("danger", dangerJson).put("spawnRules", spawns)
+            .put("travel", travelJson)
+    }
+
+    companion object {
+        fun fromNexusJson(source: String): NexusDimensionDefinition {
+            require(source.toByteArray(Charsets.UTF_8).size <= 128 * 1024) { "Dimension definition exceeds 128 KB." }
+            val root = JSONObject(source)
+            require(root.optInt("schemaVersion", -1) == 1) { "Unsupported Nexus dimension schema version." }
+            val terrain = root.optJSONObject("terrain") ?: JSONObject()
+            val env = root.optJSONObject("environment") ?: JSONObject()
+            val d = root.optJSONObject("danger") ?: JSONObject()
+            val travel = root.optJSONObject("travel") ?: JSONObject()
+            val hazardsJson = d.optJSONArray("hazards") ?: JSONArray()
+            val hazards = (0 until hazardsJson.length()).map { i ->
+                val h = hazardsJson.getJSONObject(i)
+                NexusDimensionHazard(h.getString("id"), enumValue(h.getString("type")),
+                    h.getDouble("damagePerSecond").toFloat(), h.optInt("intervalTicks", 20),
+                    h.optionalInt("minY"), h.optionalInt("maxY"), h.optBoolean("requiresExposure", true))
+            }
+            val spawnsJson = root.optJSONArray("spawnRules") ?: JSONArray()
+            val spawns = (0 until spawnsJson.length()).map { i ->
+                val s = spawnsJson.getJSONObject(i)
+                NexusDimensionSpawnRule(NexusResourceId.parse(s.getString("entity")), s.getInt("weight"),
+                    s.optInt("minGroupSize", 1), s.optInt("maxGroupSize", 4),
+                    s.optionalInt("minY"), s.optionalInt("maxY"))
+            }
+            val level = enumValue<NexusDimensionDangerLevel>(d.optString("level", "moderate"))
+            return NexusDimensionDefinition(
+                id = NexusResourceId.parse(root.getString("id")),
+                displayName = root.getString("name"),
+                description = root.optString("description", ""),
+                generator = enumValue(root.optString("generator", "void")),
+                terrainMode = enumValue(terrain.optString("mode", "void")),
+                populationEntrypoint = terrain.optString("populationEntrypoint", "").ifBlank { null },
+                minY = root.optInt("minY", -64), heightRange = root.optInt("heightRange", 384),
+                defaultBiome = NexusResourceId.parse(root.optString("defaultBiome", "minecraft:plains")),
+                cloudHeight = root.optionalInt("cloudHeight"),
+                environment = NexusDimensionEnvironment(
+                    enumValue(env.optString("weather", "dynamic")), env.optBoolean("dayCycleEnabled", true),
+                    env.optInt("timeOfDay", 6000), env.optDouble("gravityMultiplier", 1.0).toFloat(),
+                    env.optString("fogColor", "#607080"), env.optDouble("fogStart", 0.0).toFloat(),
+                    env.optDouble("fogEnd", 128.0).toFloat(),
+                    env.optString("ambientSound", "").ifBlank { null }?.let(NexusResourceId::parse)
+                ),
+                danger = NexusDimensionDangerProfile(
+                    level, d.optDouble("threatMultiplier", 1.0).toFloat(),
+                    d.optDouble("hostileSpawnMultiplier", 1.0).toFloat(),
+                    d.optDouble("mobHealthMultiplier", 1.0).toFloat(),
+                    d.optDouble("mobDamageMultiplier", 1.0).toFloat(),
+                    d.optDouble("ambientDamagePerSecond", 0.0).toFloat(),
+                    d.optInt("maxHostileEntities", 70), d.optBoolean("allowHostileSpawns", true),
+                    enumValue(d.optString("respawnPolicy", "return_to_entry")),
+                    enumValue(d.optString("deathPenalty", "vanilla")), hazards
+                ),
+                spawnRules = spawns,
+                travel = NexusDimensionTravelProfile(
+                    travel.optBoolean("entryEnabled", true), travel.optBoolean("exitEnabled", true),
+                    travel.optBoolean("requiresUnlock", false),
+                    travel.optString("entryItem", "").ifBlank { null }?.let(NexusResourceId::parse),
+                    travel.optString("returnDimension", "minecraft:overworld")
+                        .ifBlank { null }?.let(NexusResourceId::parse)
+                )
+            )
+        }
+
+        private inline fun <reified T : Enum<T>> enumValue(value: String): T {
+            val normalized = value.replace('-', '_').uppercase()
+            return enumValues<T>().firstOrNull { it.name == normalized }
+                ?: throw IllegalArgumentException("Unsupported enum value.")
+        }
+    }
+}
+
+class NexusDimensionRegistry {
+    private val lock = ReentrantReadWriteLock()
+    private val values = linkedMapOf<NexusResourceId, NexusDimensionDefinition>()
+    fun register(definition: NexusDimensionDefinition) = lock.write {
+        require(!values.containsKey(definition.id)) { "Dimension '\${definition.id}' is already registered." }
+        values[definition.id] = definition
+    }
+    fun find(id: NexusResourceId): NexusDimensionDefinition? = lock.read { values[id] }
+    fun all(): List<NexusDimensionDefinition> = lock.read { values.values.toList() }
+}
+
+enum class NexusDimensionRuntimeCapability {
+    CUSTOM_DIMENSION_REGISTRATION, CUSTOM_DIMENSION_HEIGHTS, CUSTOM_DIMENSION_BIOME,
+    CUSTOM_DIMENSION_CLOUDS, SCRIPTED_TERRAIN, DIMENSION_ENVIRONMENT, DIMENSION_PHYSICS,
+    DIMENSION_DANGER_RULES, DIMENSION_SPAWN_RULES, DIMENSION_TRAVEL_RULES
+}
+enum class NexusDimensionActivationState { ACTIVE, UNSUPPORTED, REJECTED, FAILED }
+data class NexusDimensionActivationResult(
+    val dimensionId: NexusResourceId,
+    val state: NexusDimensionActivationState,
+    val message: String
+)
+
+/** Only a game-side adapter that truly controls the live world may implement this contract. */
+interface NexusDimensionRuntimeAdapter {
+    fun capabilities(): Set<NexusDimensionRuntimeCapability>
+    fun register(definition: NexusDimensionDefinition): NexusDimensionActivationResult
+}
+
+private fun JSONObject.putNullable(key: String, value: Int?): JSONObject {
+    if (value != null) put(key, value)
+    return this
+}
+private fun JSONObject.optionalInt(key: String): Int? = if (!has(key) || isNull(key)) null else getInt(key)
