@@ -94,53 +94,19 @@ Example `data/dimensions/ashen_wastes.json`:
     "ambientSound": "obsidian:ash_wind"
   },
   "survival": {
-    "level": "lethal",
-    "threatMultiplier": 3.5,
-    "hostileSpawnMultiplier": 2.8,
-    "mobHealthMultiplier": 2.2,
-    "mobDamageMultiplier": 3.0,
-    "ambientDamagePerSecond": 0.25,
-    "maxHostileEntities": 180,
-    "allowHostileSpawns": true,
-    "respawnPolicy": "return_to_overworld",
-    "deathPenalty": "drop_all",
-    "hazards": [
-      {
-        "id": "ash_heat",
-        "type": "heat",
-        "damagePerSecond": 0.5,
-        "intervalTicks": 20,
-        "minY": -128,
-        "maxY": 384,
-        "requiresExposure": true
-      },
-      {
-        "id": "red_storm",
-        "type": "electric_storm",
-        "damagePerSecond": 1.25,
-        "intervalTicks": 40,
-        "requiresExposure": true
-      }
-    ]
+    "level": "safe",
+    "threatMultiplier": 0.0,
+    "hostileSpawnMultiplier": 0.0,
+    "mobHealthMultiplier": 1.0,
+    "mobDamageMultiplier": 1.0,
+    "ambientDamagePerSecond": 0.0,
+    "maxHostileEntities": 0,
+    "allowHostileSpawns": false,
+    "respawnPolicy": "return_to_entry",
+    "deathPenalty": "vanilla",
+    "hazards": []
   },
-  "spawnRules": [
-    {
-      "entity": "obsidian:ash_stalker",
-      "weight": 80,
-      "minGroupSize": 1,
-      "maxGroupSize": 3,
-      "minY": 0,
-      "maxY": 220
-    },
-    {
-      "entity": "obsidian:basalt_brute",
-      "weight": 12,
-      "minGroupSize": 1,
-      "maxGroupSize": 1,
-      "minY": -64,
-      "maxY": 32
-    }
-  ],
+  "spawnRules": [],
   "travel": {
     "entryEnabled": true,
     "exitEnabled": true,
@@ -192,7 +158,7 @@ Advanced declarations map to explicit runtime requirements through `requiredRunt
 - custom dimension registration, height, biome and clouds;
 - scripted terrain population;
 - environment and physics;
-- danger/hazard rules;
+- survival and environmental hazard rules;
 - entity spawn rules;
 - travel and respawn rules.
 
