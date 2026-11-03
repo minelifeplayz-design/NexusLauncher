@@ -9,7 +9,7 @@ import kotlin.concurrent.write
 enum class NexusDimensionGenerator { VOID }
 enum class NexusDimensionTerrainMode { VOID, SCRIPTED_BLOCKS }
 enum class NexusDimensionWeather { CLEAR, RAIN, THUNDER, DYNAMIC }
-enum class NexusDimensionDangerLevel { SAFE, LOW, MODERATE, HIGH, EXTREME, LETHAL }
+enum class NexusDimensionSurvivalLevel { SAFE, LOW, MODERATE, HIGH, EXTREME, LETHAL }
 
 /**
  * Technical ambition of a dimension, NOT its difficulty or damage.
@@ -78,8 +78,8 @@ data class NexusDimensionHazard(
     }
 }
 
-data class NexusDimensionDangerProfile(
-    val level: NexusDimensionDangerLevel = NexusDimensionDangerLevel.MODERATE,
+data class NexusDimensionSurvivalProfile(
+    val level: NexusDimensionSurvivalLevel = NexusDimensionSurvivalLevel.MODERATE,
     val threatMultiplier: Float = 1f,
     val hostileSpawnMultiplier: Float = 1f,
     val mobHealthMultiplier: Float = 1f,
@@ -101,18 +101,27 @@ data class NexusDimensionDangerProfile(
 
     companion object {
         /** Starting presets only: creators can override every individual number afterwards. */
-        fun preset(level: NexusDimensionDangerLevel) = when (level) {
-            NexusDimensionDangerLevel.SAFE -> NexusDimensionDangerProfile(level, 0f, 0f, 1f, 1f, 0f, 0, false)
-            NexusDimensionDangerLevel.LOW -> NexusDimensionDangerProfile(level, 0.75f, 0.5f, 0.9f, 0.85f, 0f, 35)
-            NexusDimensionDangerLevel.MODERATE -> NexusDimensionDangerProfile(level)
-            NexusDimensionDangerLevel.HIGH -> NexusDimensionDangerProfile(level, 1.5f, 1.5f, 1.35f, 1.5f, 0.1f, 100)
-            NexusDimensionDangerLevel.EXTREME -> NexusDimensionDangerProfile(level, 2.5f, 2.25f, 2f, 2.5f, 0.35f, 150)
-            NexusDimensionDangerLevel.LETHAL -> NexusDimensionDangerProfile(
+        fun preset(level: NexusDimensionSurvivalLevel) = when (level) {
+            NexusDimensionSurvivalLevel.SAFE -> NexusDimensionSurvivalProfile(level, 0f, 0f, 1f, 1f, 0f, 0, false)
+            NexusDimensionSurvivalLevel.LOW -> NexusDimensionSurvivalProfile(level, 0.75f, 0.5f, 0.9f, 0.85f, 0f, 35)
+            NexusDimensionSurvivalLevel.MODERATE -> NexusDimensionSurvivalProfile(level)
+            NexusDimensionSurvivalLevel.HIGH -> NexusDimensionSurvivalProfile(level, 1.5f, 1.5f, 1.35f, 1.5f, 0.1f, 100)
+            NexusDimensionSurvivalLevel.EXTREME -> NexusDimensionSurvivalProfile(level, 2.5f, 2.25f, 2f, 2.5f, 0.35f, 150)
+            NexusDimensionSurvivalLevel.LETHAL -> NexusDimensionSurvivalProfile(
                 level, 4f, 3f, 3f, 4f, 1f, 200, true, NexusDimensionRespawnPolicy.RETURN_TO_OVERWORLD
             )
         }
     }
 }
+
+
+/** @deprecated Use NexusDimensionSurvivalLevel; advancement tier is a separate axis. */
+@Deprecated("Use NexusDimensionSurvivalLevel.")
+typealias NexusDimensionDangerLevel = NexusDimensionSurvivalLevel
+
+/** @deprecated Use NexusDimensionSurvivalProfile; danger is not dimension advancement. */
+@Deprecated("Use NexusDimensionSurvivalProfile.")
+typealias NexusDimensionDangerProfile = NexusDimensionSurvivalProfile
 
 data class NexusDimensionSpawnRule(
     val entityId: NexusResourceId,
@@ -158,7 +167,7 @@ data class NexusDimensionDefinition(
     val advancement: NexusDimensionAdvancementProfile = NexusDimensionAdvancementProfile(),
     val environment: NexusDimensionEnvironment = NexusDimensionEnvironment(),
     /** Actual player-facing survival effects only; independent of advancement.tier. */
-    val survival: NexusDimensionDangerProfile = NexusDimensionDangerProfile(),
+    val survival: NexusDimensionSurvivalProfile = NexusDimensionSurvivalProfile(),
     val spawnRules: List<NexusDimensionSpawnRule> = emptyList(),
     val travel: NexusDimensionTravelProfile = NexusDimensionTravelProfile()
 ) {
@@ -272,7 +281,7 @@ data class NexusDimensionDefinition(
                     s.optInt("minGroupSize", 1), s.optInt("maxGroupSize", 4),
                     s.optionalInt("minY"), s.optionalInt("maxY"))
             }
-            val level = enumValue<NexusDimensionDangerLevel>(d.optString("level", "moderate"))
+            val level = enumValue<NexusDimensionSurvivalLevel>(d.optString("level", "moderate"))
             return NexusDimensionDefinition(
                 id = NexusResourceId.parse(root.getString("id")),
                 displayName = root.getString("name"),
@@ -291,7 +300,7 @@ data class NexusDimensionDefinition(
                     env.optDouble("fogEnd", 128.0).toFloat(),
                     env.optString("ambientSound", "").ifBlank { null }?.let { NexusResourceId.parse(it) }
                 ),
-                survival = NexusDimensionDangerProfile(
+                survival = NexusDimensionSurvivalProfile(
                     level, d.optDouble("threatMultiplier", 1.0).toFloat(),
                     d.optDouble("hostileSpawnMultiplier", 1.0).toFloat(),
                     d.optDouble("mobHealthMultiplier", 1.0).toFloat(),
@@ -381,7 +390,7 @@ fun NexusDimensionDefinition.requiredRuntimeCapabilities(): Set<NexusDimensionRu
         if (terrainMode == NexusDimensionTerrainMode.SCRIPTED_BLOCKS) add(NexusDimensionRuntimeCapability.SCRIPTED_TERRAIN)
         if (environment != NexusDimensionEnvironment()) add(NexusDimensionRuntimeCapability.DIMENSION_ENVIRONMENT)
         if (environment.gravityMultiplier != 1.0f) add(NexusDimensionRuntimeCapability.DIMENSION_PHYSICS)
-        if (survival != NexusDimensionDangerProfile()) add(NexusDimensionRuntimeCapability.DIMENSION_DANGER_RULES)
+        if (survival != NexusDimensionSurvivalProfile()) add(NexusDimensionRuntimeCapability.DIMENSION_DANGER_RULES)
         if (spawnRules.isNotEmpty()) add(NexusDimensionRuntimeCapability.DIMENSION_SPAWN_RULES)
         if (travel != NexusDimensionTravelProfile()) add(NexusDimensionRuntimeCapability.DIMENSION_TRAVEL_RULES)
         advancement.features.forEach { add(it.requiredRuntimeCapability()) }
