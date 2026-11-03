@@ -4,7 +4,7 @@
 
 The launcher includes a mobile-first project builder. A developer can keep a mod as an ordinary folder, edit it with Android file managers or external editors, import that folder through Android's Storage Access Framework, and build a single `.bdmod` archive without the visual Studio being required.
 
-The same project format can be edited on a phone, tablet, or desktop. A future Studio is an optional authoring tool over this project format, not a prerequisite for creating mods.
+The same project format can be edited on a phone, tablet, or desktop. The launcher can export an editable source ZIP for a starter project, and imported projects are refreshed from their selected external folder before each build. A future Studio is an optional authoring tool over this project format, not a prerequisite for creating mods.
 
 ## Project folder
 
@@ -47,7 +47,7 @@ Folders are optional. Only files present in the project are packaged. `.bdmodign
 4. It groups files by source language and invokes any registered, available language toolchain adapters.
 5. It writes a reproducible ZIP-based `.bdmod` archive, adds `META-INF/nexus-build.json`, and validates the finished archive with `BdModPackage.inspect()`.
 6. The build report displays package identity, file count, size, SHA-256, language disposition and any missing-toolchain warnings.
-7. The user exports the resulting `.bdmod` through Android's document picker.
+7. The user exports the resulting `.bdmod` through Android's document picker, or exports an editable project ZIP to continue editing the source with ordinary file-manager/editor apps.
 
 Current limits match the package validator: maximum 128 MB compressed archive, 256 MB expanded contents and 4,096 entries. Native executable payloads such as APK, DEX, SO, DLL, dylib and EXE files are blocked by the ordinary content package path.
 
