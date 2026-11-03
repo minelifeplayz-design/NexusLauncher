@@ -79,7 +79,7 @@ object BdModPackage {
                 require(path.endsWith(".json", ignoreCase = true)) {
                     "Files under data/dimensions/ must be JSON definitions."
                 }
-                require(entry.size == -1L || entry.size in 1..MAX_DIMENSION_DEFINITION_BYTES.toLong()) {
+                require(entry.size == -1L || entry.size in 1L..MAX_DIMENSION_DEFINITION_BYTES.toLong()) {
                     "Dimension definition exceeds 128 KB or is empty."
                 }
                 val source = zip.getInputStream(entry).use { readLimitedUtf8(it, MAX_DIMENSION_DEFINITION_BYTES) }
