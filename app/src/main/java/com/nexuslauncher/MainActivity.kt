@@ -577,7 +577,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.InstallMobile, null); Spacer(Modifier.width(6.dp)); Text("Install imported APK")
+                        Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(6.dp)); Text("Install imported APK")
                     }
                 }
             }
