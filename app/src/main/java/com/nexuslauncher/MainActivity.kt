@@ -452,7 +452,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                     Button(
                         onClick = {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(VERSION_ARCHIVE_URL))) }
-                                .onFailure { importMessage = "Could not open the version archive." }
+                                .onFailure { importMessage = "Could not open Google Play. Open the Play Store app and search for Minecraft." }
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(11.dp),
@@ -497,7 +497,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Text("ABOUT THE DOWNLOAD SOURCE", fontSize = 10.sp, color = Red, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text("Recommended provider path: import an APK from your own licensed Minecraft installation or another source you are authorized to use. GetMCPE is an unofficial third-party archive, not an official Mojang/Microsoft provider; Nexus opens it in your browser and does not download or verify game files directly.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+            Text("Best provider: Google Play is the official source for the current Android release. It does not provide a public version-by-version APK archive. For older versions, import an APK from your own licensed installation or another source you are authorized to use. Nexus does not host Minecraft game files.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
             TextButton(onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_RELEASE_NOTES_URL))) }
             }) { Text("View official Minecraft release notes") }
