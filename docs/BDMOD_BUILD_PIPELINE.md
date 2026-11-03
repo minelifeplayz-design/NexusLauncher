@@ -130,3 +130,26 @@ Not yet implemented:
 - Automatic mod activation in the playable Bedrock runtime.
 
 This status is deliberately explicit: the first compiler milestone delivers a real on-device package build pipeline, while executable language support is added only alongside its matching compiler and runtime implementation.
+
+
+## Mod-local shader effect declarations
+
+A project can declare a renderer-scoped effect in `rendering/effects/*.json` and keep its shader source under `rendering/shaders/`. Example:
+
+```json
+{
+  "formatVersion": 1,
+  "id": "example.portal-ripple",
+  "target": "portal_surface",
+  "scope": "mod_local",
+  "shader": "rendering/shaders/portal.frag",
+  "enabledByDefault": false,
+  "uniforms": {
+    "uTime": { "type": "float", "default": 0.0 }
+  }
+}
+```
+
+The builder validates the effect ID, local render target, scope, shader path, source extension, source size and opt-in default. Supported targets currently include portal surfaces, items, blocks, entities, HUD, dimension sky and world surfaces. Global targets and `globalShaderPack: true` are rejected. This allows a future renderer to apply a shader only to a portal surface or other specific effect instead of enabling a global shader pack.
+
+This is currently **manifest validation and packaging only**. It does not compile GLSL, inject shaders into Minecraft, or render the effect in-game. That requires a versioned renderer adapter and a runtime capability that the actual client implements.
