@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -281,8 +282,10 @@ private fun VersionsScreen() {
                         input.use { source ->
                             destination.outputStream().use { output -> source.copyTo(output) }
                         }
-                        val packageInfo = context.packageManager.getPackageArchiveInfo(destination.absolutePath, 0)
-                        if (packageInfo?.packageName != MINECRAFT_PACKAGE) {
+                        val packageInfo = requireNotNull(context.packageManager.getPackageArchiveInfo(destination.absolutePath, 0)) {
+                            "Android could not read the APK manifest."
+                        }
+                        if (packageInfo.packageName != MINECRAFT_PACKAGE) {
                             destination.delete()
                             error("That APK does not identify itself as Minecraft Bedrock (com.mojang.minecraftpe).")
                         }
