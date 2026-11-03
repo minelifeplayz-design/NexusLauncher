@@ -54,9 +54,9 @@ def patch_signing_validation(runtime: Path) -> None:
         '"com.mojang.minecraftpe".equals(packageName) && '
         "versionName != null && !versionName.isEmpty()"
     )
-    if content.count(predicate) != 2:
+    if content.count(predicate) != 3:
         raise SystemExit(
-            "APK signature patch: expected both standalone APK and APKS base checks"
+            "APK signature patch: expected two standalone APK checks and one APKS base check"
         )
     content = content.replace(
         predicate,
