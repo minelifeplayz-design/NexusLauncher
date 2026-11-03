@@ -21,7 +21,13 @@ enum class NexusRuntimeCapability {
     HUD_TELEMETRY,
     IN_GAME_OVERLAY,
     GAME_EXTENSION_INSTALL,
-    GAME_FEATURE_COMMANDS
+    GAME_FEATURE_COMMANDS,
+    CUSTOM_DIMENSIONS,
+    DIMENSION_TERRAIN_POPULATION,
+    DIMENSION_ENVIRONMENT,
+    DIMENSION_DANGER_RULES,
+    DIMENSION_SPAWN_RULES,
+    DIMENSION_TRAVEL_RULES
 }
 
 data class NexusFeatureDescriptor(
@@ -129,6 +135,9 @@ interface NexusGameRuntimeBridge {
 
     /** Installs a runtime-compatible extension package, when the adapter supports it. */
     fun installExtension(context: Context, extensionFile: File): Boolean = false
+
+    /** Registers custom dimensions only when the runtime can activate them in the live world. */
+    fun installDimensions(context: Context, dimensions: List<NexusDimensionDefinition>): Boolean = false
 
     /** Sends a typed-by-convention command to a registered in-game feature. */
     fun sendFeatureCommand(
