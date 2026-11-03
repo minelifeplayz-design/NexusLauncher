@@ -115,6 +115,51 @@ class BdModProjectCompilerTest {
     }
 
     @Test
+    fun starterDeclaresPortalShaderAsOptInModLocalEffect() {
+        val project = BdModProjectCompiler.createStarterProject(temporaryFolder.newFolder("workspace"))
+        val effect = File(project, "rendering/effects/portal-ripple.json")
+        assertTrue(effect.isFile)
+        assertTrue(effect.readText().contains("\\"scope\\": \\"mod_local\\""))
+        assertTrue(effect.readText().contains("\\"target\\": \\"portal_surface\\""))
+        assertTrue(effect.readText().contains("\\"enabledByDefault\\": false"))
+        assertTrue(BdModProjectCompiler.inspectProject(project).fileCount >= 5)
+    }
+
+    @Test
+    fun renderingEffectCannotReferenceMissingShaderOrEnableGlobalPack() {
+        val project = BdModProjectCompiler.createStarterProject(temporaryFolder.newFolder("workspace"))
+        val effect = File(project, "rendering/effects/portal-ripple.json")
+        effect.writeText(
+            """{
+                "formatVersion": 1,
+                "id": "example.portal-ripple",
+                "target": "portal_surface",
+                "scope": "mod_local",
+                "shader": "rendering/shaders/missing.frag",
+                "enabledByDefault": false
+            }"""
+        )
+        val failure = runCatching { BdModProjectCompiler.inspectProject(project) }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message?.contains("does not exist") == true)
+
+        effect.writeText(
+            """{
+                "formatVersion": 1,
+                "id": "example.portal-ripple",
+                "target": "portal_surface",
+                "scope": "mod_local",
+                "shader": "rendering/shaders/portal.frag",
+                "enabledByDefault": false,
+                "globalShaderPack": true
+            }"""
+        )
+        val globalFailure = runCatching { BdModProjectCompiler.inspectProject(project) }.exceptionOrNull()
+        assertTrue(globalFailure is IllegalArgumentException)
+        assertTrue(globalFailure?.message?.contains("global shader pack") == true)
+    }
+
+    @Test
     fun projectManifestMustPointToAnExistingEntrypoint() {
         val workspace = temporaryFolder.newFolder("workspace")
         val project = BdModProjectCompiler.createStarterProject(workspace)
