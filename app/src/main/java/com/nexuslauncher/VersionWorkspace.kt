@@ -70,7 +70,7 @@ internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary
     var busy by remember { mutableStateOf(false) }
     val folderName = if (mode == "traditional") "traditional-addons" else "bedloader"
     val folder = remember(version, folderName) { File(context.filesDir, "instances/$version/mods/$folderName") }
-    var files by remember(version, folderName) { mutableStateOf(folder.listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()) }
+    var files by remember(version, folderName) { mutableStateOf<List<String>>(folder.listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()) }
     val scope = rememberCoroutineScope()
     fun save() {
         prefs.edit().putString("mode", mode).putString("preset", preset).putInt("distance", distance)
@@ -110,7 +110,7 @@ internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary
                 }
                 busy = false
                 result.onSuccess { (name, byteCount) ->
-                    files = folder.listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()
+                    files = folder.listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList<String>()
                     message = "Stored $name ($byteCount bytes). Files are not automatically activated in Minecraft."
                 }.onFailure { message = "Import failed: ${it.message ?: "unknown error"}" }
             }
@@ -161,7 +161,7 @@ internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary
                 Text("Thermal status: $thermalStatus", color = if (thermalStatus.contains("Critical") || thermalStatus.contains("Hot")) Color(0xFFFF8A65) else muted, fontSize = 12.sp)
                 Text("Suggested profile: $recommendedPreset", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 OutlinedButton(onClick = { applyPreset(recommendedPreset) }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.AutoAwesome, null); Spacer(Modifier.width(6.dp)); Text("Apply recommended profile")
+                    Icon(Icons.Default.Extension, null); Spacer(Modifier.width(6.dp)); Text("Apply recommended profile")
                 }
                 Text("This reads Android device memory and thermal status. It does not measure Minecraft FPS or force the game to change settings.", color = muted, fontSize = 11.sp)
             }
