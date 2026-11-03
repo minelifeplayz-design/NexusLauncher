@@ -897,7 +897,7 @@ private fun BuilderScreen() {
         Header("Create mods anywhere")
         Title("Mod Builder")
         Text(
-            "Build a unified .bdmod directly on your phone. Projects are ordinary folders: edit them with a file manager or any code editor, then import and build them here.",
+            "Build a unified .bdmod directly on your phone. Projects are ordinary folders: export a starter source ZIP or import an existing folder, edit with any file manager or code editor, then build here.",
             color = Muted, fontSize = 13.sp, lineHeight = 19.sp
         )
         Column(
@@ -923,7 +923,7 @@ private fun BuilderScreen() {
                             projectRoot = root
                             projectSummary = summary
                             buildReport = null
-                            status = "Starter project created. You can edit its files with any file manager or code editor."
+                            status = "Starter project created. Export its editable ZIP to move it into shared storage and edit it with your file manager or code editor."
                         }.onFailure { error -> status = error.message ?: "Could not create project." }
                         busy = false
                     }
