@@ -1,12 +1,16 @@
-name: Build Nexus Android APK
+name: Build Nexus Android APKs
+
 on:
   workflow_dispatch:
   push:
     branches: [ "main", "feature/**" ]
+
 permissions:
   contents: read
+
 jobs:
-  build:
+  launcher-shell:
+    name: Build Nexus companion shell
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +25,112 @@ jobs:
         run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: nexus-launcher-debug-apk
+          name: nexus-launcher-shell-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  bedrock-client:
+    name: Build playable Nexus Bedrock Client runtime
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Nexus build scripts and branding
+        uses: actions/checkout@v4
+        with:
+          path: nexus
+
+      - name: Checkout pinned Apache-2.0 Bedrock runtime
+        uses: actions/checkout@v4
+        with:
+          repository: LiteLDev/LeviLaunchroid
+          ref: cc5c7bc6eac48f1e82adf705b8b5f63ba0883247
+          path: runtime/LeviLaunchroid
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+
+      - name: Set up Xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: "2.9.9"
+          actions-cache-folder: ".xmake-cache"
+          actions-cache-key: "nexus-bedrock-runtime-linux"
+
+      - name: Set up Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28c
+          link-to-sdk: true
+
+      - name: Apply Nexus branding and runtime safety patches
+        run: python3 nexus/scripts/prepare_nexus_runtime.py runtime/LeviLaunchroid --nexus-repo nexus
+
+      - name: Prepare CI-only Firebase configuration
+        working-directory: runtime/LeviLaunchroid
+        run: |
+          mkdir -p app
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "nexus-ci-placeholder",
+              "storage_bucket": "nexus-ci-placeholder.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+                  "android_client_info": {
+                    "package_name": "com.nexuslauncher.client"
+                  }
+                },
+                "oauth_client": [],
+                "api_key": [
+                  {
+                    "current_key": "AIzaSyCIOnlyPlaceholderKey"
+                  }
+                ],
+                "services": {
+                  "appinvite_service": {
+                    "other_platform_oauth_client": []
+                  }
+                }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          JSON
+          python3 -m json.tool app/google-services.json > /dev/null
+
+      - name: Build native Bedrock runtime APK
+        working-directory: runtime/LeviLaunchroid
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleDebug
+
+      - name: Rename Nexus runtime APK
+        run: |
+          mkdir -p dist
+          cp runtime/LeviLaunchroid/app/build/outputs/apk/debug/*.apk dist/Nexus-Bedrock-Client-debug.apk
+          test -s dist/Nexus-Bedrock-Client-debug.apk
+
+      - name: Upload playable Nexus Bedrock Client
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-bedrock-client-debug-apk
+          path: dist/Nexus-Bedrock-Client-debug.apk
           if-no-files-found: error
