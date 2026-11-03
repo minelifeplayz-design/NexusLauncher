@@ -1,0 +1,89 @@
+package com.nexuslauncher
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.zip.ZipFile
+
+class BdModProjectCompilerTest {
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
+
+    @Test
+    fun starterProjectBuildsAndPassesPackageInspection() {
+        val workspace = temporaryFolder.newFolder("workspace")
+        val project = BdModProjectCompiler.createStarterProject(workspace)
+        val output = File(temporaryFolder.root, "build/example.bdmod")
+
+        val summary = BdModProjectCompiler.inspectProject(project)
+        assertEquals("example.my-first-mod", summary.id)
+        assertTrue(summary.fileCount >= 3)
+
+        val report = BdModProjectCompiler.build(project, output)
+        assertTrue(report.artifact.isFile)
+        assertTrue(report.sha256.matches(Regex("[a-f0-9]{64}")))
+        assertEquals("example.my-first-mod", BdModPackage.inspect(output).id)
+
+        ZipFile(output).use { zip ->
+            assertTrue(zip.getEntry("nexus.json") != null)
+            assertTrue(zip.getEntry("scripts/main.js") != null)
+            assertTrue(zip.getEntry("rendering/shaders/portal.frag") != null)
+            assertTrue(zip.getEntry("META-INF/nexus-build.json") != null)
+        }
+    }
+
+    @Test
+    fun compiledLanguagesAreNotReportedAsCompiledWithoutToolchains() {
+        val workspace = temporaryFolder.newFolder("workspace")
+        val project = BdModProjectCompiler.createStarterProject(workspace)
+        File(project, "native/example.cpp").apply {
+            parentFile.mkdirs()
+            writeText("int nexus_mod_entry() { return 0; }")
+        }
+        File(project, "managed/Example.cs").apply {
+            parentFile.mkdirs()
+            writeText("public class ExampleMod { }")
+        }
+
+        val summary = BdModProjectCompiler.inspectProject(project)
+        assertTrue(summary.languages.any {
+            it.language == BdModProjectCompiler.Language.CPP &&
+                it.disposition == BdModProjectCompiler.BuildDisposition.TOOLCHAIN_MISSING
+        })
+        assertTrue(summary.languages.any {
+            it.language == BdModProjectCompiler.Language.CSHARP &&
+                it.disposition == BdModProjectCompiler.BuildDisposition.TOOLCHAIN_MISSING
+        })
+
+        val report = BdModProjectCompiler.build(project, File(temporaryFolder.root, "build/source-only.bdmod"))
+        assertTrue(report.warnings.any { it.contains("C / C++") })
+        assertTrue(report.warnings.any { it.contains("C#") })
+        assertFalse(report.languages.any {
+            it.language == BdModProjectCompiler.Language.CPP &&
+                it.disposition == BdModProjectCompiler.BuildDisposition.COMPILER_ADAPTER_USED
+        })
+    }
+
+    @Test
+    fun projectManifestMustPointToAnExistingEntrypoint() {
+        val workspace = temporaryFolder.newFolder("workspace")
+        val project = BdModProjectCompiler.createStarterProject(workspace)
+        File(project, "nexus.json").writeText(
+            """{
+                "formatVersion": 1,
+                "id": "example.invalid",
+                "name": "Invalid",
+                "version": "1.0.0",
+                "entrypoint": "scripts/missing.js"
+            }"""
+        )
+
+        val failure = runCatching { BdModProjectCompiler.inspectProject(project) }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message?.contains("entrypoint") == true)
+    }
+}
