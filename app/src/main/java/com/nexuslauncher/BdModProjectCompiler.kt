@@ -247,7 +247,14 @@ void main() {
                             summaries += LanguageSummary(language, files.size, BuildDisposition.TOOLCHAIN_MISSING)
                             warnings += language.displayName + ": source files are included, but no compatible compiler toolchain is installed. This does not produce executable bytecode."
                         }
-                        else -> summaries += LanguageSummary(language, files.size, BuildDisposition.INCLUDED_AS_SOURCE)
+                        else -> {
+                            summaries += LanguageSummary(language, files.size, BuildDisposition.INCLUDED_AS_SOURCE)
+                            when (language) {
+                                Language.JAVASCRIPT -> warnings += "JavaScript: source is bundled; the current Bedrock runtime does not yet execute Nexus mod scripts."
+                                Language.GLSL -> warnings += "GLSL: shader source is bundled; the current Bedrock runtime does not yet compile or apply mod-local shaders."
+                                else -> Unit
+                            }
+                        }
                     }
                 }
 
