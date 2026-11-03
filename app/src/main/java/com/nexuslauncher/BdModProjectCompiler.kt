@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -184,6 +185,7 @@ void main() {
         require(root.isDirectory) { "Choose a project folder." }
         val manifest = validateManifest(File(root, PROJECT_INDEX))
         val files = collectProjectFiles(root)
+        validateDataJsonFiles(root, files)
         val totalBytes = files.sumOf { it.length() }
         require(totalBytes <= MAX_PROJECT_BYTES) { "Project exceeds 256 MB." }
         val languages = files.groupBy { Language.fromFile(it) }.map { (language, languageFiles) ->
@@ -205,6 +207,7 @@ void main() {
         require(root.isDirectory) { "Choose a project folder." }
         val manifest = validateManifest(File(root, PROJECT_INDEX))
         val sourceFiles = collectProjectFiles(root)
+        validateDataJsonFiles(root, sourceFiles)
         require(sourceFiles.isNotEmpty()) { "Project contains no files." }
 
         val generatedRoot = File(root, ".nexus-cache/compiler-output").canonicalFile
@@ -272,6 +275,9 @@ void main() {
                 })
             val metadataFile = File(generatedRoot, "nexus-build.json")
             metadataFile.writeText(metadata.toString(2), Charsets.UTF_8)
+            require(!finalEntries.containsKey("META-INF/nexus-build.json")) {
+                "META-INF/nexus-build.json is reserved for compiler-generated metadata."
+            }
             finalEntries["META-INF/nexus-build.json"] = metadataFile
 
             require(finalEntries.size <= BdModPackage.MAX_ENTRIES) { "Package contains too many files." }
@@ -398,6 +404,27 @@ void main() {
         val capabilities = root.optJSONArray("capabilities") ?: JSONArray()
         require(capabilities.length() <= 32) { "Too many package capabilities." }
         return root
+    }
+
+    private fun validateDataJsonFiles(root: File, files: List<File>) {
+        files.filter { file ->
+            file.extension.equals("json", ignoreCase = true) &&
+                root.toPath().relativize(file.toPath()).toString().replace(File.separatorChar, '/').startsWith("data/")
+        }.forEach { file ->
+            require(file.length() <= 1024L * 1024L) {
+                "JSON data definition exceeds the 1 MB source validation limit: " + file.name
+            }
+            val source = file.readText(Charsets.UTF_8)
+            val tokener = JSONTokener(source)
+            val value = runCatching { tokener.nextValue() }
+                .getOrElse { throw IllegalArgumentException("Invalid JSON in " + file.name + ": " + it.message) }
+            require(value is JSONObject || value is JSONArray) {
+                "Data JSON must contain an object or array: " + file.name
+            }
+            require(tokener.nextClean() == '\u0000') {
+                "Unexpected trailing content in data JSON: " + file.name
+            }
+        }
     }
 
     private fun collectProjectFiles(root: File): List<File> {
