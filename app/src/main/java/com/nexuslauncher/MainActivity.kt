@@ -189,93 +189,151 @@ private fun installApkIntent(uri: Uri): Intent =
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
+
+private data class BedrockVersionEntry(
+    val version: String,
+    val channel: String,
+    val releaseDate: String,
+    val note: String
+)
+
+private val bedrockVersionCatalogue = listOf(
+    BedrockVersionEntry("26.60", "Release", "23 Oct 2026", "Latest stable listing"),
+    BedrockVersionEntry("26.70.21", "Preview", "20 Oct 2026", "Preview build"),
+    BedrockVersionEntry("26.70.20", "Preview", "13 Oct 2026", "Preview build"),
+    BedrockVersionEntry("26.52", "Release", "25 Sep 2026", "Stable release"),
+    BedrockVersionEntry("26.51", "Release", "15 Sep 2026", "Stable release"),
+    BedrockVersionEntry("26.50", "Release", "15 Sep 2026", "Stable release"),
+    BedrockVersionEntry("26.40", "Release", "4 Aug 2026", "Stable release"),
+    BedrockVersionEntry("26.30", "Release", "16 Jun 2026", "Stable release"),
+    BedrockVersionEntry("26.20", "Release", "5 May 2026", "Stable release"),
+    BedrockVersionEntry("26.10", "Release", "24 Mar 2026", "Stable release"),
+    BedrockVersionEntry("26.0", "Release", "10 Feb 2026", "Stable release"),
+    BedrockVersionEntry("1.21.130", "Release", "Dec 2025", "Older release branch"),
+    BedrockVersionEntry("1.21.124", "Release", "Nov 2025", "Older release branch"),
+    BedrockVersionEntry("1.21.120", "Release", "Oct 2025", "Older release branch"),
+    BedrockVersionEntry("1.21.114", "Release", "Oct 2025", "Older release branch"),
+    BedrockVersionEntry("1.21.100", "Release", "Sep 2025", "Older release branch"),
+    BedrockVersionEntry("1.21.93", "Release", "Jun 2025", "Older release branch"),
+    BedrockVersionEntry("1.21.90", "Release", "Jun 2025", "Older release branch"),
+    BedrockVersionEntry("1.21.80", "Release", "May 2025", "Older release branch"),
+    BedrockVersionEntry("1.20.80", "Release", "Apr 2024", "Legacy release"),
+    BedrockVersionEntry("1.19.60", "Release", "Feb 2023", "Legacy release")
+)
+
+private const val VERSION_ARCHIVE_URL = "https://getmcpe.com/"
+private const val OFFICIAL_RELEASE_NOTES_URL = "https://feedback.minecraft.net/hc/en-us/sections/360001186971"
+
+private fun sha256Of(file: java.io.File): String {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
 @Composable
 private fun VersionsScreen() {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("nexus_version_settings", Context.MODE_PRIVATE) }
     var installedVersion by remember { mutableStateOf(getInstalledMinecraftVersion(context)) }
-    var selectedApk by remember { mutableStateOf<Uri?>(null) }
-    var selectedApkName by remember { mutableStateOf<String?>(null) }
-    var installMessage by remember { mutableStateOf<String?>(null) }
-    var pendingInstallUri by remember { mutableStateOf<Uri?>(null) }
-
-    val installLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        installedVersion = getInstalledMinecraftVersion(context)
-        installMessage = if (installedVersion != null) {
-            "Minecraft detected: version $installedVersion."
-        } else {
-            "Returned from Android installer. Check whether installation completed."
-        }
+    var channel by remember { mutableStateOf("Release") }
+    var selectedVersion by remember { mutableStateOf(bedrockVersionCatalogue.first()) }
+    var importMessage by remember { mutableStateOf<String?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    var launchInfo by remember { mutableStateOf<String?>(null) }
+    var importedVersions by remember {
+        mutableStateOf(
+            bedrockVersionCatalogue.mapNotNull { entry ->
+                val file = java.io.File(context.filesDir, "instances/${entry.version}/base.apk")
+                if (file.exists()) entry.version else null
+            }.toSet()
+        )
     }
-
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        val uri = pendingInstallUri
-        if (uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && context.packageManager.canRequestPackageInstalls()) {
-            installLauncher.launch(installApkIntent(uri))
-        } else if (uri != null) {
-            installMessage = "Allow Nexus Launcher to install APKs, then tap Install APK again."
-        }
-    }
-
-    val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            val name = getDisplayName(context, uri)
-            if (name.endsWith(".apk", ignoreCase = true)) {
-                selectedApk = uri
-                selectedApkName = name
-                installMessage = "APK selected. Android will show its own installation confirmation."
-            } else {
-                selectedApk = null
-                selectedApkName = null
-                installMessage = "Choose a single .apk file. XAPK and split APK bundles are not supported yet."
-            }
-        }
-    }
-
-    val requestInstall: (Uri) -> Unit = { uri ->
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-            pendingInstallUri = uri
-            permissionLauncher.launch(
-                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))
-            )
-        } else {
-            installLauncher.launch(installApkIntent(uri))
-        }
-    }
+    val scope = rememberCoroutineScope()
 
     var bedLoaderEnabled by remember(installedVersion) {
         mutableStateOf(installedVersion?.let { preferences.getBoolean("bed_loader_$it", false) } ?: false)
     }
 
+    val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val target = selectedVersion
+            importing = true
+            importMessage = "Copying APK into Nexus private storage…"
+            scope.launch {
+                val result = runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val displayName = getDisplayName(context, uri)
+                        require(displayName.endsWith(".apk", ignoreCase = true)) {
+                            "Select a single .apk file. Split APK bundles and XAPK files are not supported yet."
+                        }
+                        val directory = java.io.File(context.filesDir, "instances/${target.version}")
+                        check(directory.exists() || directory.mkdirs()) { "Could not create the version folder." }
+                        val destination = java.io.File(directory, "base.apk")
+                        val input = context.contentResolver.openInputStream(uri)
+                            ?: error("Android could not open the selected file.")
+                        input.use { source ->
+                            destination.outputStream().use { output -> source.copyTo(output) }
+                        }
+                        val packageInfo = context.packageManager.getPackageArchiveInfo(destination.absolutePath, 0)
+                        if (packageInfo?.packageName != MINECRAFT_PACKAGE) {
+                            destination.delete()
+                            error("That APK does not identify itself as Minecraft Bedrock (com.mojang.minecraftpe).")
+                        }
+                        val fingerprint = sha256Of(destination)
+                        Triple(destination.length(), fingerprint, packageInfo.versionName ?: target.version)
+                    }
+                }
+                importing = false
+                result.onSuccess { (bytes, fingerprint, packageVersion) ->
+                    importedVersions = importedVersions + target.version
+                    importMessage = "Stored ${target.version} in Nexus. APK reports version $packageVersion · ${bytes / (1024 * 1024)} MB · SHA-256 ${fingerprint.take(16)}…"
+                }.onFailure { error ->
+                    importMessage = "Import failed: ${error.message ?: "unknown error"}"
+                }
+            }
+        }
+    }
+
+    val entries = when (channel) {
+        "Release" -> bedrockVersionCatalogue.filter { it.channel == "Release" }
+        "Preview" -> bedrockVersionCatalogue.filter { it.channel == "Preview" }
+        else -> bedrockVersionCatalogue
+    }
+
     Page {
         Header("Minecraft Pocket Edition")
         Title("Version manager")
-        Text("Import a Minecraft Android APK and use the native Android installer.", color = Muted, fontSize = 14.sp)
+        Text("Choose a Bedrock version, get the APK from a source, then import your copy into a separate Nexus folder.", color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
 
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Surface1).padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.PhoneAndroid, null, tint = Red)
-                Spacer(Modifier.width(9.dp))
-                Text("CURRENT INSTALLATION", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Surface1).padding(17.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("CURRENT SYSTEM INSTALLATION", fontSize = 10.sp, color = Red, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             if (installedVersion != null) {
-                Text("Minecraft $installedVersion", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Minecraft $installedVersion", fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF66D19E)))
                     Spacer(Modifier.width(7.dp))
-                    Text("Installed on this device", color = Color(0xFF66D19E), fontSize = 12.sp)
+                    Text("Installed separately by Android", color = Color(0xFF66D19E), fontSize = 12.sp)
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = {
-                        val launchIntent = context.packageManager.getLaunchIntentForPackage(MINECRAFT_PACKAGE)
-                        if (launchIntent != null) context.startActivity(launchIntent)
-                        else installMessage = "Minecraft's launch activity was not found."
+                        val intent = context.packageManager.getLaunchIntentForPackage(MINECRAFT_PACKAGE)
+                        if (intent != null) context.startActivity(intent) else launchInfo = "Minecraft's system launch activity was not found."
                     }) { Icon(Icons.Default.PlayArrow, null); Text("Launch") }
                 }
                 HorizontalDivider(color = Surface2)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Bed Loader for this version", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text(if (bedLoaderEnabled) "Nexus mod mode selected" else "Traditional Bedrock add-on mode", color = Muted, fontSize = 11.sp)
+                        Text("Bed Loader for this system version", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(if (bedLoaderEnabled) "Selected for this version" else "Traditional add-on mode selected", color = Muted, fontSize = 11.sp)
                     }
                     Switch(
                         checked = bedLoaderEnabled,
@@ -286,56 +344,105 @@ private fun VersionsScreen() {
                         colors = SwitchDefaults.colors(checkedTrackColor = Red)
                     )
                 }
-                Text("Saved per detected Minecraft version. Bed Loader runtime switching is not connected yet.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             } else {
-                Text("Minecraft was not detected", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Install a Minecraft APK below. Nexus does not include Minecraft game files.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                Text("No system installation detected", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Nexus can still hold imported APK files in its own private storage.", color = Muted, fontSize = 12.sp)
             }
-            OutlinedButton(
-                onClick = { installedVersion = getInstalledMinecraftVersion(context) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(7.dp)); Text("Refresh installed status")
+            OutlinedButton(onClick = { installedVersion = getInstalledMinecraftVersion(context) }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(7.dp)); Text("Refresh system status")
             }
         }
 
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Surface1).padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("INSTALL A VERSION", fontSize = 11.sp, color = Red, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            Text("Choose an APK from your device", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("Select a Minecraft Pocket Edition .apk file from Downloads or local storage. Nexus passes it to Android Package Installer for final confirmation.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-            OutlinedButton(
-                onClick = { apkPicker.launch(arrayOf("*/*")) },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("Choose APK file")
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface1).padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text("VERSION CATALOGUE", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+            Text("${entries.size} catalogue entries", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("Release", "Preview", "All").forEach { filter ->
+                    FilterChip(
+                        selected = channel == filter,
+                        onClick = { channel = filter },
+                        label = { Text(filter) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Red.copy(alpha = .18f), selectedLabelColor = Color.White)
+                    )
+                }
             }
-            if (selectedApk != null && selectedApkName != null) {
+            Text("The list is a curated starter catalogue, not a complete index of every historical Android build.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+
+        entries.forEach { entry ->
+            val hasCopy = entry.version in importedVersions
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Surface1).padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.InsertDriveFile, null, tint = Red)
-                    Text(selectedApkName!!, modifier = Modifier.weight(1f).padding(start = 8.dp), fontSize = 12.sp, maxLines = 2)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Minecraft ${entry.version}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("${entry.channel} · ${entry.releaseDate}", color = Muted, fontSize = 11.sp)
+                    }
+                    if (hasCopy) {
+                        Text("IN NEXUS", color = Color(0xFF66D19E), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        Text(entry.note.uppercase(), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-                Button(
-                    onClick = { requestInstall(selectedApk!!) },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Red)
-                ) {
-                    Icon(Icons.Default.SystemUpdateAlt, null); Spacer(Modifier.width(8.dp)); Text("Install APK", fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(VERSION_ARCHIVE_URL))) }
+                                .onFailure { importMessage = "Could not open the version archive." }
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(11.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Red)
+                    ) {
+                        Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(5.dp)); Text("Get APK")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            selectedVersion = entry
+                            apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*"))
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(11.dp),
+                        enabled = !importing
+                    ) {
+                        Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(5.dp)); Text(if (hasCopy) "Replace import" else "Import APK")
+                    }
+                }
+                if (hasCopy) {
+                    Text("A copy is stored under Nexus private app storage for this version.", color = Color(0xFF66D19E), fontSize = 11.sp)
+                    OutlinedButton(onClick = { launchInfo = "The APK is stored by Nexus, but the Bedrock instance runtime is not integrated yet. Nexus cannot launch this imported copy at this stage." }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Launch instance")
+                    }
                 }
             }
-            installMessage?.let { Text(it, color = Muted, fontSize = 11.sp, lineHeight = 16.sp) }
         }
 
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Surface2.copy(alpha = .65f)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Info, null, tint = Red)
-                Spacer(Modifier.width(8.dp))
-                Text("Important Android limitation", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            }
-            Text("Official Minecraft APK versions normally share the same Android package identity. Android generally keeps one signed copy installed, so installing another version replaces the current one rather than creating a separate side-by-side instance. Back up your worlds before changing versions. Nexus does not modify or re-sign the game.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
-            Text("Single APK import is supported in this stage. XAPK, split APK bundles, in-app archive downloads, and automatic world backup are not connected yet.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+        if (importing) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Red)
+        }
+        importMessage?.let {
+            Text(it, color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+        }
+        launchInfo?.let {
+            Text(it, color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+            TextButton(onClick = { launchInfo = null }) { Text("Dismiss") }
+        }
+
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Surface2.copy(alpha = .65f)).padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text("ABOUT THE DOWNLOAD SOURCE", fontSize = 10.sp, color = Red, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("GetMCPE is a third-party archive, not an official Mojang or Microsoft distribution service. Get APK opens its website in your browser; Nexus does not scrape, re-host, or claim to verify its files. Only import a game copy you are licensed to use.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+            TextButton(onClick = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_RELEASE_NOTES_URL))) }
+            }) { Text("View official Minecraft release notes") }
+            Text("The SHA-256 shown after import is a file fingerprint, not proof that the APK is authentic or safe. Split APKs and XAPK bundles are not supported in this prototype.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
         }
     }
 }
