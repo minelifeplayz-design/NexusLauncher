@@ -16,8 +16,6 @@ example.bdmod
 │   ├── dimensions/
 │   │   └── ashen_wastes.json
 │   └── recipes.json
-├── assets/
-│   └── textures/
 └── scripts/
     ├── main.js
     └── dimensions/
