@@ -66,7 +66,7 @@ internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary
             scope.launch {
                 val result = runCatching {
                     withContext(Dispatchers.IO) {
-                        val name = getDisplayName(context, uri)
+                        val name = workspaceDisplayName(context, uri)
                         val lower = name.lowercase()
                         val extensions = if (mode == "traditional") listOf(".mcpack", ".mcaddon", ".mcworld", ".zip") else listOf(".bdmod", ".bdres")
                         require(extensions.any { lower.endsWith(it) }) {
@@ -168,4 +168,12 @@ private fun WorkspaceSwitch(label: String, checked: Boolean, change: (Boolean) -
         Text(label, modifier = Modifier.weight(1f))
         Switch(checked, onCheckedChange = change)
     }
+}
+
+private fun workspaceDisplayName(context: Context, uri: android.net.Uri): String {
+    return runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull() ?: uri.lastPathSegment ?: "selected-file"
 }
