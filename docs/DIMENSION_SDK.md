@@ -147,6 +147,12 @@ References:
 - [Microsoft Learn: dimension document](https://learn.microsoft.com/en-us/minecraft/creator/reference/content/dimensionreference/examples/dimensioncomponents/dimensiondocument?view=minecraft-bedrock-stable)
 - [Microsoft Learn: 1.26.50 update notes](https://learn.microsoft.com/en-us/minecraft/creator/documents/update1.26.50?view=minecraft-bedrock-stable)
 
+## Dimension Studio: beyond basic settings
+
+The broader creator roadmap is in [Dimension Studio Roadmap](DIMENSION_STUDIO_ROADMAP.md). It describes the intended advanced authoring surface: world-generation pipelines, region-specific physics, time systems, environment state machines, biome/ecology tools, entity simulation, event graphs, portal networks, persistence, performance budgets, preview/testing and capability diagnostics.
+
+These are target capabilities, not claims that the current runtime already implements them. A declaration is accepted as data only; it becomes a live feature only after its runtime capability is implemented and verified.
+
 ## Runtime activation contract
 
 Advancement features are declarations, not runtime promises. The live adapter must expose and validate the concrete capabilities needed by each feature. A high advancement tier never implies increased survival difficulty.
