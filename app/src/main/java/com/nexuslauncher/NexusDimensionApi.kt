@@ -26,7 +26,7 @@ data class NexusDimensionEnvironment(
 ) {
     init {
         require(timeOfDay in 0..23999)
-        require(gravityMultiplier.isFinite() && gravityMultiplier in 00.1f..3.0f)
+        require(gravityMultiplier.isFinite() && gravityMultiplier in 0.1f..3.0f)
         require(fogColor.matches(Regex("#[0-9A-Fa-f]{6}")))
         require(fogStart.isFinite() && fogEnd.isFinite() && fogStart >= 0f && fogEnd > fogStart && fogEnd <= 2048f)
     }
