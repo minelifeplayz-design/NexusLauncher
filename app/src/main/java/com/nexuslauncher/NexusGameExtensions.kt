@@ -100,10 +100,6 @@ object NexusHudEventBus {
 object NexusFeatureRegistry {
     private val modules = linkedMapOf<String, NexusFeatureModule>()
 
-    init {
-        register(ArmorHudFeatureModule)
-    }
-
     @Synchronized
     fun register(module: NexusFeatureModule) {
         val id = module.descriptor.id
@@ -119,29 +115,11 @@ object NexusFeatureRegistry {
 }
 
 /**
- * Reference Armor HUD module. It is registered now, but remains unavailable
- * until a runtime can supply HUD telemetry and an in-game overlay host.
+ * Game-side features are contributed by runtime-compatible extension packages.
+ * Nexus deliberately ships no example feature as an enabled game feature.
+ * Add a module by implementing NexusFeatureModule and registering it with the
+ * registry after the compatible runtime adapter has been detected.
  */
-object ArmorHudFeatureModule : NexusHudFeatureModule {
-    override val descriptor = NexusFeatureDescriptor(
-        id = "nexus.armor-hud",
-        name = "Armor HUD",
-        description = "Shows armor points and equipment durability over gameplay.",
-        requiredCapabilities = setOf(
-            NexusRuntimeCapability.HUD_TELEMETRY,
-            NexusRuntimeCapability.IN_GAME_OVERLAY
-        )
-    )
-
-    @Volatile
-    private var latestSnapshot: NexusHudSnapshot? = null
-
-    fun latestSnapshot(): NexusHudSnapshot? = latestSnapshot
-
-    override fun onHudSnapshot(snapshot: NexusHudSnapshot) {
-        latestSnapshot = snapshot
-    }
-}
 
 /** Implement this interface when a real game runtime/loader is integrated. */
 interface NexusGameRuntimeBridge {
