@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nexus-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   launcher-shell:
     name: Build Nexus companion shell
@@ -44,7 +48,7 @@ jobs:
           repository: LiteLDev/LeviLaunchroid
           ref: cc5c7bc6eac48f1e82adf705b8b5f63ba0883247
           path: runtime/LeviLaunchroid
-          fetch-depth: 0
+          fetch-depth: 1
           submodules: recursive
 
       - name: Set up Java 21
