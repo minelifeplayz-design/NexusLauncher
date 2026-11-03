@@ -64,6 +64,7 @@ private enum class Tab(val title: String) { Home("Home"), Versions("Versions"), 
 @Composable
 private fun NexusApp() {
     var tab by remember { mutableStateOf(Tab.Home) }
+    var modTargetVersion by remember { mutableStateOf<String?>(null) }
     Scaffold(containerColor = Bg, bottomBar = {
         NavigationBar(containerColor = Color(0xFF17181C), tonalElevation = 0.dp) {
             Tab.entries.forEach { item ->
@@ -86,8 +87,11 @@ private fun NexusApp() {
         Box(Modifier.fillMaxSize().padding(padding)) {
             when(tab) {
                 Tab.Home -> HomeScreen({ tab = Tab.Versions }, { tab = Tab.Mods })
-                Tab.Versions -> VersionsScreen()
-                Tab.Mods -> ModsScreen()
+                Tab.Versions -> VersionsScreen(onOpenModLibrary = { version ->
+                    modTargetVersion = version
+                    tab = Tab.Mods
+                })
+                Tab.Mods -> ModsScreen(targetVersion = modTargetVersion)
                 Tab.Settings -> SettingsScreen()
             }
         }
@@ -253,8 +257,9 @@ private fun sha256Of(file: java.io.File): String {
 }
 
 @Composable
-private fun VersionsScreen() {
+private fun VersionsScreen(onOpenModLibrary: (String) -> Unit) {
     val context = LocalContext.current
+    var settingsVersion by remember { mutableStateOf<String?>(null) }
     val preferences = remember { context.getSharedPreferences("nexus_version_settings", Context.MODE_PRIVATE) }
     var installedVersion by remember { mutableStateOf(getInstalledMinecraftVersion(context)) }
     var channel by remember { mutableStateOf("Release") }
@@ -316,6 +321,15 @@ private fun VersionsScreen() {
                 }
             }
         }
+    }
+
+    if (settingsVersion != null) {
+        VersionWorkspace(
+            version = settingsVersion!!,
+            onBack = { settingsVersion = null },
+            onOpenLibrary = { onOpenModLibrary(settingsVersion!!) }
+        )
+        return
     }
 
     val entries = when (channel) {
@@ -408,6 +422,23 @@ private fun VersionsScreen() {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
+                        onClick = { settingsVersion = entry.version },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(11.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Surface2)
+                    ) {
+                        Icon(Icons.Default.Tune, null); Spacer(Modifier.width(5.dp)); Text("Version settings")
+                    }
+                    OutlinedButton(
+                        onClick = { onOpenModLibrary(entry.version) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(11.dp)
+                    ) {
+                        Icon(Icons.Default.Extension, null); Spacer(Modifier.width(5.dp)); Text("Install mods")
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
                         onClick = {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(VERSION_ARCHIVE_URL))) }
                                 .onFailure { importMessage = "Could not open the version archive." }
@@ -417,17 +448,6 @@ private fun VersionsScreen() {
                         colors = ButtonDefaults.buttonColors(containerColor = Red)
                     ) {
                         Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(5.dp)); Text("Get APK")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            selectedVersion = entry
-                            apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*"))
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(11.dp),
-                        enabled = !importing
-                    ) {
-                        Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(5.dp)); Text(if (hasCopy) "Replace import" else "Import APK")
                     }
                 }
                 if (hasCopy) {
@@ -465,7 +485,7 @@ private fun VersionsScreen() {
 }
 
 @Composable
-private fun ModsScreen() {
+private fun ModsScreen(targetVersion: String?) {
     var source by remember { mutableStateOf("Nexus Website") }
     val pageUrl = if (source == "CurseForge") {
         "https://www.curseforge.com/minecraft-bedrock"
@@ -511,6 +531,16 @@ private fun ModsScreen() {
             fontSize = 11.sp,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp)
         )
+        if (targetVersion != null) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(Surface1).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text("INSTALL TARGET · MINECRAFT $targetVersion", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("The version workspace keeps traditional add-ons and Bed Loader packages in separate folders. Import downloaded files from that version's settings screen.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+        }
         key(source) {
             AndroidView(
                 modifier = Modifier.fillMaxWidth().weight(1f),
