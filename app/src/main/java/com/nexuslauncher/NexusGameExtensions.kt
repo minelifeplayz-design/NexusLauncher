@@ -2,6 +2,7 @@ package com.nexuslauncher
 
 import android.content.Context
 import android.content.Intent
+import java.io.File
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
@@ -18,7 +19,9 @@ enum class NexusRuntimeCapability {
     GAME_SETTINGS_BRIDGE,
     MOD_LOADING,
     HUD_TELEMETRY,
-    IN_GAME_OVERLAY
+    IN_GAME_OVERLAY,
+    GAME_EXTENSION_INSTALL,
+    GAME_FEATURE_COMMANDS
 }
 
 data class NexusFeatureDescriptor(
@@ -86,6 +89,9 @@ object NexusHudEventBus {
     }
 
     fun publish(snapshot: NexusHudSnapshot) {
+        NexusFeatureRegistry.all()
+            .filterIsInstance<NexusHudFeatureModule>()
+            .forEach { module -> runCatching { module.onHudSnapshot(snapshot) } }
         listeners.forEach { listener -> runCatching { listener(snapshot) } }
     }
 }
@@ -130,8 +136,6 @@ object ArmorHudFeatureModule : NexusHudFeatureModule {
     @Volatile
     private var latestSnapshot: NexusHudSnapshot? = null
 
-    private val subscription = NexusHudEventBus.subscribe { latestSnapshot = it }
-
     fun latestSnapshot(): NexusHudSnapshot? = latestSnapshot
 
     override fun onHudSnapshot(snapshot: NexusHudSnapshot) {
@@ -144,6 +148,17 @@ interface NexusGameRuntimeBridge {
     val apiVersion: Int
     fun capabilities(context: Context): Set<NexusRuntimeCapability>
     fun launch(context: Context): Boolean
+
+    /** Installs a runtime-compatible extension package, when the adapter supports it. */
+    fun installExtension(context: Context, extensionFile: File): Boolean = false
+
+    /** Sends a typed-by-convention command to a registered in-game feature. */
+    fun sendFeatureCommand(
+        context: Context,
+        featureId: String,
+        command: String,
+        values: Map<String, String> = emptyMap()
+    ): Boolean = false
 }
 
 /** Current adapter: launches the normal Android-installed Minecraft app only. */
