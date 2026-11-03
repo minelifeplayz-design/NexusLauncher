@@ -219,7 +219,21 @@ private val bedrockVersionCatalogue = listOf(
     BedrockVersionEntry("1.21.90", "Release", "Jun 2025", "Older release branch"),
     BedrockVersionEntry("1.21.80", "Release", "May 2025", "Older release branch"),
     BedrockVersionEntry("1.20.80", "Release", "Apr 2024", "Legacy release"),
-    BedrockVersionEntry("1.19.60", "Release", "Feb 2023", "Legacy release")
+    BedrockVersionEntry("1.19.60", "Release", "Feb 2023", "Legacy release"),
+    BedrockVersionEntry("1.18.32", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.17.41", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.16.221", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.16.201", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.16.40", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.14.60", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.12.1", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.11.4", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.10.0", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.9.0", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.8.0", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.7.0", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.2.0", "Release", "Legacy", "Legacy release"),
+    BedrockVersionEntry("1.0.0", "Release", "Legacy", "Legacy release")
 )
 
 private const val VERSION_ARCHIVE_URL = "https://getmcpe.com/"
@@ -313,7 +327,7 @@ private fun VersionsScreen() {
     Page {
         Header("Minecraft Pocket Edition")
         Title("Version manager")
-        Text("Choose a Bedrock version, get the APK from a source, then import your copy into a separate Nexus folder.", color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
+        Text("Browse releases and legacy versions, open a source to obtain a copy you are licensed to use, then import it into a separate Nexus folder.", color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Surface1).padding(17.dp),
@@ -372,7 +386,7 @@ private fun VersionsScreen() {
                     )
                 }
             }
-            Text("The list is a curated starter catalogue, not a complete index of every historical Android build.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("Curated version index, not a complete build database. Exact APK availability and Android compatibility must be checked for each release.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
 
         entries.forEach { entry ->
@@ -441,7 +455,7 @@ private fun VersionsScreen() {
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Text("ABOUT THE DOWNLOAD SOURCE", fontSize = 10.sp, color = Red, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text("GetMCPE is a third-party archive, not an official Mojang or Microsoft distribution service. Get APK opens its website in your browser; Nexus does not scrape, re-host, or claim to verify its files. Only import a game copy you are licensed to use.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+            Text("Recommended provider path: import an APK from your own licensed Minecraft installation or another source you are authorized to use. GetMCPE is an unofficial third-party archive, not an official Mojang/Microsoft provider; Nexus opens it in your browser and does not download or verify game files directly.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
             TextButton(onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_RELEASE_NOTES_URL))) }
             }) { Text("View official Minecraft release notes") }
