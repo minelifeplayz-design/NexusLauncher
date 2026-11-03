@@ -73,6 +73,10 @@ class NexusDimensionApiTest {
         assertEquals(3, peacefulTranscendent.advancement.features.size)
         assertEquals(NexusDimensionDangerLevel.SAFE, peacefulTranscendent.survival.level)
         assertFalse(peacefulTranscendent.survival.allowHostileSpawns)
+        val requirements = peacefulTranscendent.requiredRuntimeCapabilities()
+        assertTrue(NexusDimensionRuntimeCapability.MULTI_LAYERED_REALITY in requirements)
+        assertTrue(NexusDimensionRuntimeCapability.TIME_DILATION in requirements)
+        assertTrue(NexusDimensionRuntimeCapability.PORTAL_NETWORKS in requirements)
 
         val roundTrip = NexusDimensionDefinition.fromNexusJson(peacefulTranscendent.toNexusJson().toString())
         assertEquals(peacefulTranscendent.advancement, roundTrip.advancement)
