@@ -36,21 +36,65 @@ class NexusDimensionApiTest {
     }
 
     @Test
-    fun dimensionAllowsIndependentDangerTuning() {
+    fun dimensionAllowsIndependentSurvivalTuning() {
         val dimension = NexusDimensionDefinition(
             id = NexusResourceId("obsidian", "ashen_wastes"),
             displayName = "Ashen Wastes",
-            danger = NexusDimensionDangerProfile.preset(NexusDimensionDangerLevel.LETHAL).copy(
+            survival = NexusDimensionDangerProfile.preset(NexusDimensionDangerLevel.LETHAL).copy(
                 ambientDamagePerSecond = 0.0f,
                 mobDamageMultiplier = 1.25f,
                 maxHostileEntities = 48
             )
         )
 
-        assertEquals(NexusDimensionDangerLevel.LETHAL, dimension.danger.level)
-        assertEquals(0.0f, dimension.danger.ambientDamagePerSecond)
-        assertEquals(1.25f, dimension.danger.mobDamageMultiplier)
-        assertEquals(48, dimension.danger.maxHostileEntities)
+        assertEquals(NexusDimensionDangerLevel.LETHAL, dimension.survival.level)
+        assertEquals(0.0f, dimension.survival.ambientDamagePerSecond)
+        assertEquals(1.25f, dimension.survival.mobDamageMultiplier)
+        assertEquals(48, dimension.survival.maxHostileEntities)
+    }
+
+    @Test
+    fun advancementTierIsIndependentFromSurvivalDifficulty() {
+        val peacefulTranscendent = NexusDimensionDefinition(
+            id = NexusResourceId("nexus", "quiet_multiverse"),
+            displayName = "Quiet Multiverse",
+            advancement = NexusDimensionAdvancementProfile(
+                NexusDimensionAdvancementTier.TRANSCENDENT,
+                listOf(
+                    NexusDimensionAdvancedFeature.MULTI_LAYERED_REALITY,
+                    NexusDimensionAdvancedFeature.TIME_DILATION,
+                    NexusDimensionAdvancedFeature.PORTAL_NETWORKS
+                )
+            ),
+            survival = NexusDimensionDangerProfile.preset(NexusDimensionDangerLevel.SAFE)
+        )
+
+        assertEquals(NexusDimensionAdvancementTier.TRANSCENDENT, peacefulTranscendent.advancement.tier)
+        assertEquals(3, peacefulTranscendent.advancement.features.size)
+        assertEquals(NexusDimensionDangerLevel.SAFE, peacefulTranscendent.survival.level)
+        assertFalse(peacefulTranscendent.survival.allowHostileSpawns)
+
+        val roundTrip = NexusDimensionDefinition.fromNexusJson(peacefulTranscendent.toNexusJson().toString())
+        assertEquals(peacefulTranscendent.advancement, roundTrip.advancement)
+        assertEquals(peacefulTranscendent.survival, roundTrip.survival)
+    }
+
+    @Test
+    fun advancementFeaturesMustBeUniqueAndBounded() {
+        assertThrows(IllegalArgumentException::class.java) {
+            NexusDimensionAdvancementProfile(
+                NexusDimensionAdvancementTier.EXPERIMENTAL,
+                listOf(NexusDimensionAdvancedFeature.CUSTOM_PHYSICS, NexusDimensionAdvancedFeature.CUSTOM_PHYSICS)
+            )
+        }
+    }
+
+    @Test
+    fun legacyDangerJsonRemainsReadable() {
+        val legacy = """{"schemaVersion":1,"id":"nexus:legacy","name":"Legacy","danger":{"level":"safe","allowHostileSpawns":false,"maxHostileEntities":0}}"""
+        val dimension = NexusDimensionDefinition.fromNexusJson(legacy)
+        assertEquals(NexusDimensionDangerLevel.SAFE, dimension.survival.level)
+        assertFalse(dimension.survival.allowHostileSpawns)
     }
 
     @Test
