@@ -945,7 +945,8 @@ private fun BuilderScreen() {
                 }
                 Button(
                     onClick = {
-                        val root = projectRoot ?: return@Button
+                        val root = projectRoot
+                        if (root != null) {
                         scope.launch {
                             busy = true
                             status = "Building and validating .bdmod…"
@@ -970,6 +971,7 @@ private fun BuilderScreen() {
                                 buildReport = null
                             }
                             busy = false
+                        }
                         }
                     },
                     enabled = !busy,
