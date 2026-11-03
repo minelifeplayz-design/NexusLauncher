@@ -248,7 +248,7 @@ private val bedrockVersionCatalogue = listOf(
     BedrockVersionEntry("1.0.0", "Release", "Legacy", "Legacy release")
 )
 
-private const val VERSION_ARCHIVE_URL = "https://getmcpe.com/"
+private const val VERSION_ARCHIVE_URL = "https://play.google.com/store/apps/details?id=com.mojang.minecraftpe"
 private const val OFFICIAL_RELEASE_NOTES_URL = "https://feedback.minecraft.net/hc/en-us/sections/360001186971"
 
 private fun sha256Of(file: java.io.File): String {
@@ -349,7 +349,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
     Page {
         Header("Minecraft Pocket Edition")
         Title("Version manager")
-        Text("Browse releases and legacy versions, open a source to obtain a copy you are licensed to use, then import it into a separate Nexus folder.", color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
+        Text("Use Google Play for the current official game. For a legacy version, import an APK you are licensed to use; Nexus does not host or redistribute Minecraft game files.", color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Surface1).padding(17.dp),
@@ -458,7 +458,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                         shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Red)
                     ) {
-                        Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(5.dp)); Text("Get APK")
+                        Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(5.dp)); Text("Official store")
                     }
                     OutlinedButton(
                         onClick = {
@@ -602,7 +602,7 @@ private fun ModsScreen(targetVersion: String?, targetMode: String) {
                                             require(connection.contentLengthLong <= maxBytes || connection.contentLengthLong < 0) { "File exceeds the 250 MB safety limit." }
                                             val directory = java.io.File(viewContext.filesDir, "instances/$version/mods/$folderName")
                                             check(directory.exists() || directory.mkdirs()) { "Could not create the version mod folder." }
-                                            val safeName = guessedName.substringAfterLast('/').substringAfterLast('\\\\').replace(Regex("[^A-Za-z0-9._ -]"), "_")
+                                            val safeName = guessedName.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^A-Za-z0-9._ -]"), "_")
                                             require(allowedExtensions.any { safeName.lowercase().endsWith(it) }) { "Unsupported filename." }
                                             val destination = java.io.File(directory, safeName)
                                             var total = 0L
