@@ -10,6 +10,8 @@ import android.os.Build
 import android.net.Uri
 import android.content.Intent
 import android.content.Context
+import android.content.ClipData
+import androidx.core.content.FileProvider
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -69,6 +71,12 @@ private enum class Tab(val title: String) { Home("Home"), Versions("Versions"), 
 
 @Composable
 private fun NexusApp() {
+    val context = LocalContext.current
+    val launchMinecraft: () -> Unit = {
+        if (!AndroidInstalledMinecraftBridge.launch(context)) {
+            Toast.makeText(context, "Minecraft is not installed or its launch activity is unavailable.", Toast.LENGTH_LONG).show()
+        }
+    }
     var tab by remember { mutableStateOf(Tab.Home) }
     var modTargetVersion by remember { mutableStateOf<String?>(null) }
     var modTargetMode by remember { mutableStateOf("traditional") }
@@ -93,7 +101,7 @@ private fun NexusApp() {
     }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when(tab) {
-                Tab.Home -> HomeScreen({ tab = Tab.Versions }, { tab = Tab.Mods })
+                Tab.Home -> HomeScreen({ tab = Tab.Versions }, { tab = Tab.Mods }, launchMinecraft)
                 Tab.Versions -> VersionsScreen(onOpenModLibrary = { version, mode ->
                     modTargetVersion = version
                     modTargetMode = mode
@@ -133,7 +141,9 @@ private fun Header(subtitle: String) {
 private fun Title(text: String) { Text(text, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
 
 @Composable
-private fun HomeScreen(versions: () -> Unit, mods: () -> Unit) {
+private fun HomeScreen(versions: () -> Unit, mods: () -> Unit, launchMinecraft: () -> Unit) {
+    val context = LocalContext.current
+    val minecraftInstalled = getInstalledMinecraftVersion(context) != null
     Page {
         Header("Minecraft Bedrock companion")
         Text("Welcome back.", fontSize = 29.sp, fontWeight = FontWeight.Bold)
@@ -144,6 +154,17 @@ private fun HomeScreen(versions: () -> Unit, mods: () -> Unit) {
             Text("Import a Minecraft APK and let Android handle installation.", color = Muted, fontSize = 12.sp)
             Button(onClick = versions, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
                 Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Manage versions", fontWeight = FontWeight.Bold)
+            }
+            if (minecraftInstalled) {
+                OutlinedButton(
+                    onClick = launchMinecraft,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Launch Minecraft")
+                }
+            } else {
+                Text("Install Minecraft from Google Play to enable one-tap launch here.", color = Muted, fontSize = 11.sp)
             }
             Text("Minecraft keeps its normal touch-screen controls.", color = Muted, fontSize = 11.sp)
         }
@@ -196,11 +217,60 @@ private fun getDisplayName(context: Context, uri: Uri): String {
     }.getOrNull() ?: uri.lastPathSegment ?: "selected-file"
 }
 
-private fun installApkIntent(uri: Uri): Intent =
-    Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, "application/vnd.android.package-archive")
+private const val MAX_IMPORTED_APK_BYTES = 500L * 1024L * 1024L
+
+/**
+ * Hands an imported APK to Android's package installer. Nexus never attempts to
+ * execute an APK from its private files directory.
+ */
+private fun installImportedApk(context: Context, version: String): String {
+    val source = java.io.File(context.filesDir, "instances/$version/base.apk")
+    require(source.isFile && source.length() > 0L) { "No imported APK exists for Minecraft $version." }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        !context.packageManager.canRequestPackageInstalls()
+    ) {
+        val settingsIntent = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}")
+        )
+        context.startActivity(settingsIntent)
+        return "Allow Nexus to install apps on the next screen, return here, then tap Install APK again."
+    }
+
+    val installDirectory = java.io.File(context.cacheDir, "apk-installs")
+    check(installDirectory.exists() || installDirectory.mkdirs()) {
+        "Could not prepare the Android installer handoff."
+    }
+    val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+    val installerCopy = java.io.File(installDirectory, "minecraft-$safeVersion.apk")
+    source.inputStream().use { input ->
+        installerCopy.outputStream().use { output ->
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= MAX_IMPORTED_APK_BYTES) { "APK exceeds the 500 MB safety limit." }
+                output.write(buffer, 0, count)
+            }
+        }
+    }
+
+    val contentUri = FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        installerCopy
+    )
+    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(contentUri, "application/vnd.android.package-archive")
+        clipData = ClipData.newUri(context.contentResolver, "Minecraft APK", contentUri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
+    context.startActivity(installIntent)
+    return "Android's package installer has opened. Review the package and confirm installation there. Installing the same package may replace/update the existing Minecraft app; it does not create a second side-by-side copy."
+}
 
 
 private data class BedrockVersionEntry(
@@ -299,31 +369,53 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         val displayName = getDisplayName(context, uri)
                         require(displayName.endsWith(".apk", ignoreCase = true)) {
-                            "Select a single .apk file. Split APK bundles and XAPK files are not supported yet."
+                            "Select one .apk file. Split APK bundles and XAPK files are not supported yet."
                         }
                         val directory = java.io.File(context.filesDir, "instances/${target.version}")
                         check(directory.exists() || directory.mkdirs()) { "Could not create the version folder." }
+                        val temporary = java.io.File(directory, "base.apk.part")
                         val destination = java.io.File(directory, "base.apk")
-                        val input = context.contentResolver.openInputStream(uri)
-                            ?: error("Android could not open the selected file.")
-                        input.use { source ->
-                            destination.outputStream().use { output -> source.copyTo(output) }
+                        try {
+                            val input = context.contentResolver.openInputStream(uri)
+                                ?: error("Android could not open the selected file.")
+                            input.use { source ->
+                                temporary.outputStream().use { output ->
+                                    val buffer = ByteArray(64 * 1024)
+                                    var total = 0L
+                                    while (true) {
+                                        val count = source.read(buffer)
+                                        if (count < 0) break
+                                        total += count
+                                        require(total <= MAX_IMPORTED_APK_BYTES) { "APK exceeds the 500 MB safety limit." }
+                                        output.write(buffer, 0, count)
+                                    }
+                                }
+                            }
+                            require(temporary.length() > 0L) { "The selected APK is empty." }
+                            val packageInfo = requireNotNull(
+                                context.packageManager.getPackageArchiveInfo(temporary.absolutePath, 0)
+                            ) { "Android could not read the APK manifest." }
+                            require(packageInfo.packageName == MINECRAFT_PACKAGE) {
+                                "That APK does not identify itself as Minecraft Bedrock (com.mojang.minecraftpe)."
+                            }
+                            if (destination.exists() && !destination.delete()) {
+                                error("Could not replace the previous APK copy.")
+                            }
+                            check(temporary.renameTo(destination)) {
+                                "Could not finalize the imported APK in this version profile."
+                            }
+                            val fingerprint = sha256Of(destination)
+                            Triple(destination.length(), fingerprint, packageInfo.versionName ?: target.version)
+                        } catch (error: Exception) {
+                            temporary.delete()
+                            throw error
                         }
-                        val packageInfo = requireNotNull(context.packageManager.getPackageArchiveInfo(destination.absolutePath, 0)) {
-                            "Android could not read the APK manifest."
-                        }
-                        if (packageInfo.packageName != MINECRAFT_PACKAGE) {
-                            destination.delete()
-                            error("That APK does not identify itself as Minecraft Bedrock (com.mojang.minecraftpe).")
-                        }
-                        val fingerprint = sha256Of(destination)
-                        Triple(destination.length(), fingerprint, packageInfo.versionName ?: target.version)
                     }
                 }
                 importing = false
                 result.onSuccess { (bytes, fingerprint, packageVersion) ->
                     importedVersions = importedVersions + target.version
-                    importMessage = "Stored ${target.version} in Nexus. APK reports version $packageVersion · ${bytes / (1024 * 1024)} MB · SHA-256 ${fingerprint.take(16)}…"
+                    importMessage = "Stored in profile ${target.version}. APK manifest reports version $packageVersion · ${bytes / (1024 * 1024)} MB · SHA-256 ${fingerprint.take(16)}…"
                 }.onFailure { error ->
                     importMessage = "Import failed: ${error.message ?: "unknown error"}"
                 }
@@ -474,8 +566,18 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                 }
                 if (hasCopy) {
                     Text("A copy is stored under Nexus private app storage for this version.", color = Color(0xFF66D19E), fontSize = 11.sp)
-                    OutlinedButton(onClick = { launchInfo = "The APK is stored by Nexus, but the Bedrock instance runtime is not integrated yet. Nexus cannot launch this imported copy at this stage." }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Launch instance")
+                    Text(
+                        "This is an imported APK copy, not a separate runnable instance. Android installs apps by package ID, so installing it may update or replace the Minecraft app already on this device.",
+                        color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            launchInfo = runCatching { installImportedApk(context, entry.version) }
+                                .getOrElse { "Could not start installation: ${it.message ?: "unknown error"}" }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.InstallMobile, null); Spacer(Modifier.width(6.dp)); Text("Install imported APK")
                     }
                 }
             }
@@ -649,17 +751,49 @@ private fun ModsScreen(targetVersion: String?, targetMode: String) {
 
 @Composable
 private fun SettingsScreen() {
+    val context = LocalContext.current
+    val capabilities = remember { AndroidInstalledMinecraftBridge.capabilities(context) }
+    val modules = remember { NexusFeatureRegistry.all() }
     Page {
         Header("Personalize your launcher")
         Title("Settings")
         Text("Configure how Nexus will work.", color = Muted, fontSize = 14.sp)
         Text("GENERAL", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Quick(Icons.Default.DarkMode, "Appearance", "Dark charcoal theme") {}
+        Text("GAME EXTENSION API  ·  v$NEXUS_GAME_EXTENSION_API", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        Text(
+            "Feature modules can be added through NexusFeatureRegistry. Each module declares the game capabilities it needs; Nexus keeps it unavailable until a compatible runtime actually supplies them.",
+            color = Muted, fontSize = 12.sp, lineHeight = 17.sp
+        )
+        modules.forEach { module ->
+            val missing = module.descriptor.requiredCapabilities - capabilities
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Surface1).padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(module.descriptor.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (missing.isEmpty()) "READY" else "WAITING FOR RUNTIME",
+                        color = if (missing.isEmpty()) Color(0xFF66D19E) else Muted,
+                        fontSize = 9.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(module.descriptor.description, color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
+                if (missing.isNotEmpty()) {
+                    Text("Needs: ${missing.joinToString { it.name.lowercase().replace('_', ' ') }}", color = Red, fontSize = 10.sp)
+                }
+            }
+        }
+        Text(
+            "Armor HUD is registered as the first extension example. The official Minecraft Android app does not expose armor/player telemetry or an external in-game overlay API, so the HUD stays inactive until a compatible runtime bridge is added.",
+            color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
         Text("ACCOUNT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Quick(Icons.Default.Person, "Nexus account", "Cloud account connection coming later") {}
         Text("ABOUT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Quick(Icons.Default.Info, "Version", "0.1.0 • Development build") {}
-        Text("Settings shown here are a UI foundation. Controls are not connected to the Minecraft runtime.", color = Muted, fontSize = 11.sp)
+        Text("Saved optimization profiles are not yet applied inside Minecraft. A runtime/settings adapter is required.", color = Muted, fontSize = 11.sp)
     }
 }
 
