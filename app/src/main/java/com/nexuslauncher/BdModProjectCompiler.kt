@@ -293,7 +293,7 @@ void main() {
 
             val destination = outputFile.canonicalFile
             destination.parentFile?.let { check(it.isDirectory || it.mkdirs()) { "Could not create build output directory." } }
-            val temporary = File(destination.parentFile, destination.name + ".tmp")
+            val temporary = File(destination.parentFile, destination.nameWithoutExtension + ".tmp.bdmod")
             if (temporary.exists()) temporary.delete()
 
             try {
