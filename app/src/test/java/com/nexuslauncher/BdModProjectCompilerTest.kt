@@ -85,6 +85,36 @@ class BdModProjectCompilerTest {
     }
 
     @Test
+    fun malformedDataJsonFailsProjectValidation() {
+        val workspace = temporaryFolder.newFolder("workspace")
+        val project = BdModProjectCompiler.createStarterProject(workspace)
+        File(project, "data/items/crystal.json").apply {
+            parentFile.mkdirs()
+            writeText("""{"id": "example:crystal", "properties": }""")
+        }
+
+        val failure = runCatching { BdModProjectCompiler.inspectProject(project) }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message?.contains("Invalid JSON") == true)
+    }
+
+    @Test
+    fun nativeExecutablePayloadsAreRejectedFromOrdinaryProjects() {
+        val workspace = temporaryFolder.newFolder("workspace")
+        val project = BdModProjectCompiler.createStarterProject(workspace)
+        File(project, "native/libexample.so").apply {
+            parentFile.mkdirs()
+            writeBytes(byteArrayOf(1, 2, 3))
+        }
+
+        val failure = runCatching {
+            BdModProjectCompiler.build(project, File(temporaryFolder.root, "build/unsafe.bdmod"))
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message?.contains("Native binaries") == true)
+    }
+
+    @Test
     fun projectManifestMustPointToAnExistingEntrypoint() {
         val workspace = temporaryFolder.newFolder("workspace")
         val project = BdModProjectCompiler.createStarterProject(workspace)
