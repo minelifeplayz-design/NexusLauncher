@@ -192,9 +192,12 @@ object BdModPackage {
             "Absolute paths are not allowed."
         }
         require(!value.contains('\\')) { "Use forward slashes in package paths." }
-        val parts = value.split('/')
-        require(parts.none { it == "." || it == ".." || it.isEmpty() }) { "Unsafe package path." }
-        return parts.joinToString("/") + if (value.endsWith("/")) "/" else ""
+        val hasTrailingSlash = value.endsWith("/")
+        val parts = value.split('/').let { if (hasTrailingSlash) it.dropLast(1) else it }
+        require(parts.isNotEmpty() && parts.none { it == "." || it == ".." || it.isEmpty() }) {
+            "Unsafe package path."
+        }
+        return parts.joinToString("/") + if (hasTrailingSlash) "/" else ""
     }
 
     private fun normalizeEntryName(entry: ZipEntry): String {
