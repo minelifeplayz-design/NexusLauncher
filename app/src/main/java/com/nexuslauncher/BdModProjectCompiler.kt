@@ -321,6 +321,53 @@ void main() {
         }
     }
 
+    /** Exports an editable source project ZIP for use with ordinary Android file managers/editors. */
+    @Throws(IOException::class)
+    fun exportSourceProject(projectRoot: File, outputFile: File): File {
+        val root = projectRoot.canonicalFile
+        require(root.isDirectory) { "Choose a project folder." }
+        validateManifest(File(root, PROJECT_INDEX))
+        val files = collectProjectFiles(root).toMutableList()
+        val ignoreFile = File(root, ".bdmodignore")
+        if (ignoreFile.isFile) files += ignoreFile
+        require(files.size <= MAX_PROJECT_FILES) { "Project contains too many files." }
+        require(files.sumOf { it.length() } <= MAX_PROJECT_BYTES) { "Project exceeds 256 MB." }
+
+        val destination = outputFile.canonicalFile
+        destination.parentFile?.let { check(it.isDirectory || it.mkdirs()) }
+        val temporary = File(destination.parentFile, destination.name + ".tmp")
+        try {
+            ZipOutputStream(FileOutputStream(temporary)).use { zip ->
+                zip.setLevel(9)
+                files.distinctBy { it.canonicalPath }.sortedBy { root.toPath().relativize(it.toPath()).toString() }
+                    .forEach { source ->
+                        val path = root.toPath().relativize(source.toPath()).toString().replace(File.separatorChar, '/')
+                        zip.putNextEntry(ZipEntry(normalizePackagePath(path)).apply { time = 0L })
+                        FileInputStream(source).use { input ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                zip.write(buffer, 0, count)
+                            }
+                        }
+                        zip.closeEntry()
+                    }
+            }
+            require(temporary.length() in 1..BdModPackage.MAX_ARCHIVE_BYTES) {
+                "Source archive exceeds the 128 MB compressed size limit."
+            }
+            if (destination.exists() && !destination.delete()) throw IOException("Could not replace previous source archive.")
+            if (!temporary.renameTo(destination)) {
+                temporary.copyTo(destination, overwrite = true)
+                temporary.delete()
+            }
+            return destination
+        } finally {
+            temporary.delete()
+        }
+    }
+
     private fun dispositionFor(language: Language, context: Context?): BuildDisposition = when {
         toolchains.any { it.language == language && runCatching { it.isAvailable(context) }.getOrDefault(false) } ->
             BuildDisposition.COMPILER_ADAPTER_USED
