@@ -27,6 +27,41 @@ Every `data/dimensions/**/*.json` file is discovered by `BdModPackage` and valid
 
 ## Dimension definition schema v1
 
+## Advancement tiers are not difficulty
+
+The dimension's **advancement tier** describes how technically ambitious and feature-rich it is. It does not make enemies stronger, increase damage, or make survival harder. A **transcendent** dimension can be completely peaceful.
+
+```json
+"advancement": {
+  "tier": "transcendent",
+  "features": [
+    "scripted_terrain_generation",
+    "procedural_structure_generation",
+    "multi_layered_reality",
+    "custom_physics",
+    "gravity_fields",
+    "time_dilation",
+    "spacetime_distortion",
+    "dynamic_weather_systems",
+    "biome_transitions",
+    "custom_rendering_pipeline",
+    "portal_networks",
+    "cross_dimension_events",
+    "dimension_instancing",
+    "entity_ai_overrides",
+    "custom_spawn_director",
+    "world_state_persistence",
+    "scripted_environment_events",
+    "custom_celestial_cycle"
+  ]
+}
+```
+
+Available tiers are foundation, advanced, highly_advanced, experimental and transcendent. The feature list declares which advanced systems a mod intends to use. Each feature still requires an actual game-runtime implementation; declaring it does not magically add that engine capability. Unsupported requirements must be reported during activation rather than silently treated as active.
+
+The feature catalogue covers procedural terrain and structures, layered realities, custom physics and gravity fields, time dilation and spacetime effects, dynamic weather and biome transitions, custom rendering, portal networks and cross-dimension events, instanced dimensions, entity AI overrides, custom spawn directors, persistent world state, scripted environment events and custom celestial cycles.
+
+
 Example `data/dimensions/ashen_wastes.json`:
 
 ```json
@@ -34,7 +69,11 @@ Example `data/dimensions/ashen_wastes.json`:
   "schemaVersion": 1,
   "id": "obsidian:ashen_wastes",
   "name": "Ashen Wastes",
-  "description": "A lethal volcanic frontier with ash storms and hostile mobs.",
+  "description": "A highly advanced volcanic frontier with layered terrain and dynamic systems.",
+  "advancement": {
+    "tier": "transcendent",
+    "features": ["scripted_terrain_generation", "procedural_structure_generation", "custom_physics", "time_dilation", "portal_networks", "cross_dimension_events"]
+  },
   "generator": "void",
   "minY": -128,
   "heightRange": 512,
@@ -54,7 +93,7 @@ Example `data/dimensions/ashen_wastes.json`:
     "fogEnd": 96,
     "ambientSound": "obsidian:ash_wind"
   },
-  "danger": {
+  "survival": {
     "level": "lethal",
     "threatMultiplier": 3.5,
     "hostileSpawnMultiplier": 2.8,
@@ -117,12 +156,12 @@ Example `data/dimensions/ashen_wastes.json`:
 - **World envelope:** namespaced ID, display name, vertical minimum, total height, default biome and cloud height.
 - **Terrain:** empty/void dimension or a scripted block-population entrypoint. A script can build the initial platform, terrain, structures and landmarks using APIs the selected runtime actually exposes.
 - **Environment:** weather mode, day/night cycle, fixed time, gravity multiplier, fog color/range and ambient sound identifier.
-- **Danger:** six presets (Safe, Low, Moderate, High, Extreme and Lethal), with independent threat, hostile spawn, mob health, mob damage and ambient damage multipliers.
+- **Survival impact (separate from advancement):** six player-facing threat presets (Safe, Low, Moderate, High, Extreme and Lethal), with independent threat, hostile spawn, mob health, mob damage and ambient damage multipliers.
 - **Hazards:** heat, cold, toxic air, radiation, void, curse, electric storm and low oxygen, each with damage rate, tick interval, vertical bounds and exposure requirement.
 - **Spawn rules:** entity ID, spawn weight, group size and optional vertical range.
 - **Travel and death:** entry/exit switches, unlock requirement, key item, return dimension, respawn policy and death inventory penalty.
 
-Danger presets are starting points, not locked difficulty modes. Mod authors can set the tier to `lethal` while reducing ambient damage, changing spawn caps or adding more severe hazards. Numeric controls are independently validated and bounded to prevent accidental unbounded settings.
+Survival presets are starting points, not locked difficulty modes. Mod authors can independently tune actual survival effects without changing the dimension advancement tier. Numeric controls are independently validated and bounded to prevent accidental unbounded settings. Existing schema-v1 files that use the old `danger` object remain readable; newly serialized files use `survival` to distinguish challenge from technical ambition.
 
 ## Bedrock native dimension support
 
@@ -143,6 +182,8 @@ References:
 - [Microsoft Learn: 1.26.50 update notes](https://learn.microsoft.com/en-us/minecraft/creator/documents/update1.26.50?view=minecraft-bedrock-stable)
 
 ## Runtime activation contract
+
+Advancement features are declarations, not runtime promises. The live adapter must expose and validate the concrete capabilities needed by each feature. A high advancement tier never implies increased survival difficulty.
 
 `NexusDimensionRegistry` stores validated declarations in the mod context. `NexusDimensionRuntimeAdapter` defines the boundary for a game-side implementation and has explicit capability identifiers for:
 
@@ -171,7 +212,8 @@ These identifiers are stable API targets, not proof that the current client has 
 Implemented in the Nexus launcher repository:
 
 - typed custom dimension model and validation;
-- six danger presets plus independent numeric tuning;
+- five advancement tiers and a declarative catalogue of advanced dimension systems;
+- six independent survival-threat presets plus individual numeric tuning;
 - hazard, spawn, environment, terrain and travel/respawn descriptors;
 - serialization to/from the Nexus dimension schema;
 - conversion of native-compatible fields to Bedrock dimension JSON;
