@@ -814,6 +814,7 @@ private fun BuilderScreen() {
     var projectSummary by remember { mutableStateOf<BdModProjectCompiler.ProjectSummary?>(null) }
     var buildReport by remember { mutableStateOf<BdModProjectCompiler.BuildReport?>(null) }
     var pendingExport by remember { mutableStateOf<File?>(null) }
+    var pendingSourceExport by remember { mutableStateOf<File?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Create a starter project or import a folder from your file manager.") }
 
@@ -863,6 +864,30 @@ private fun BuilderScreen() {
                 }
                 status = if (result.isSuccess) "Export complete: " + artifact.name
                     else result.exceptionOrNull()?.message ?: "Export failed."
+                busy = false
+            }
+        }
+    }
+
+    val exportSourceProject = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        val archive = pendingSourceExport
+        if (uri != null && archive != null && archive.isFile) {
+            scope.launch {
+                busy = true
+                status = "Exporting editable project source…"
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri, "w")
+                            ?: error("Android could not open the selected export destination.")
+                        output.use { destination ->
+                            archive.inputStream().use { source -> source.copyTo(destination) }
+                        }
+                    }
+                }
+                status = if (result.isSuccess) "Editable source ZIP exported."
+                    else result.exceptionOrNull()?.message ?: "Source export failed."
                 busy = false
             }
         }
@@ -947,6 +972,41 @@ private fun BuilderScreen() {
                         )
                     }
                 }
+                OutlinedButton(
+                    onClick = {
+                        val root = projectRoot
+                        if (root != null) {
+                            val selectedTree = sourceProjectUri
+                            scope.launch {
+                                busy = true
+                                status = "Preparing editable source ZIP…"
+                                val result = runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        val sourceRoot = if (selectedTree != null) {
+                                            val refreshed = File(context.filesDir, "bdmod-projects/source-export-" + System.currentTimeMillis())
+                                            BdModProjectCompiler.importProjectTree(context, selectedTree, refreshed)
+                                        } else root
+                                        val archive = File(context.filesDir, "bdmod-builds/" + summary.id + "-source.zip")
+                                        BdModProjectCompiler.exportSourceProject(sourceRoot, archive)
+                                    }
+                                }
+                                result.onSuccess { archive ->
+                                    pendingSourceExport = archive
+                                    status = "Editable project archive is ready to export."
+                                    exportSourceProject.launch(summary.name.replace(Regex("[^A-Za-z0-9._-]"), "_") + "-source.zip")
+                                }.onFailure { error ->
+                                    status = error.message ?: "Could not export source project."
+                                }
+                                busy = false
+                            }
+                        }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.FolderZip, null); Spacer(Modifier.width(8.dp)); Text("Export editable project ZIP")
+                }
+
                 Button(
                     onClick = {
                         val root = projectRoot
