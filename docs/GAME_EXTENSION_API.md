@@ -1,34 +1,59 @@
-# Nexus game-extension pathway
+# Nexus game-extension pathway and mod SDK
 
-Nexus keeps extension discovery and in-game execution separate. New feature ideas are not shipped as built-in features until explicitly implemented and tested.
+Nexus is designed around one `.bdmod` per mod, with a unified root and a `nexus.json` manifest. The long-term goal is a first-class Bedrock mod ecosystem with namespaced content, composable hooks, explicit compatibility, and a stable API—not merely a wrapper around the traditional two-pack workflow.
 
 ## Extension layers
 
 1. **Nexus launcher modules** use `NexusFeatureModule` and `NexusFeatureRegistry` for launcher UI, settings, import/install flows and capability-gated actions. These modules cannot modify the Minecraft process.
-2. **Unified BDMods** are distributed as one `.bdmod` file with one root and one `nexus.json`. Creators do not maintain separate behavior/resource pack folders in the Nexus authoring format. The runtime adapter is responsible for mapping supported content into the selected engine's internal APIs.
-3. **In-game native extensions** must use the native extension SDK supported by the exact Bedrock runtime/version. They are a separate, trusted extension type, not executable payloads hidden in an ordinary content-only `.bdmod`.
+2. **Unified BDMods** are distributed as one file with one root. Authors declare content and runtime requirements in `nexus.json`; the creator-facing layout does not require separate behavior/resource pack folders.
+3. **Native runtime extensions** use a trusted, version-specific SDK only when the selected runtime supports it. Native executable payloads are not ordinary BDMod content.
+
+## Mod SDK foundation
+
+`NexusModdingApi.kt` defines initial API contracts:
+
+- `NexusResourceId` provides stable `namespace:path` IDs.
+- `NexusContentRegistry` stores duplicate-safe definitions for item, block, entity, recipe, effect, biome, dimension and component kinds.
+- `NexusMixinPoint` describes a named, versioned hook the runtime explicitly exposes.
+- `NexusMixinDeclaration` lets a mod declare a named hook with a priority and required API version. Ordering is deterministic: priority descending, then mod ID and declaration ID.
+- `NexusModContext` scopes registries to a mod/session, and `NexusModInitializer` is the future loader entry contract.
+
+These are **API/metadata foundations**, not a working injection engine. The registry does not create real items, blocks or entities in Minecraft. The mixin registry does not patch game code or load arbitrary classes. A compatible runtime adapter must expose a whitelist of stable hook points and implement content registration through supported game/runtime APIs. Unsupported capabilities must fail clearly rather than silently pretend to work.
+
+## Mixin-style extensibility
+
+The goal is to support named hooks such as `world.block.before_place`, `entity.damage.calculate`, `inventory.item.use`, or `render.entity.layers`, each with a documented signature, API version and compatibility range. These names are illustrative API design examples, not hooks currently implemented by the runtime.
+
+A production implementation should provide:
+
+- typed hook inputs/outputs and cancellation rules;
+- deterministic ordering, conflict diagnostics and dependency resolution;
+- versioned adapters instead of fragile unknown-build reflection;
+- isolated mod contexts, resource limits and crash containment;
+- explicit permission/capability declarations and user-visible disable/rollback;
+- test fixtures for every hook and content kind.
+
+Never execute downloaded native code automatically. If a feature requires native patching, the mod must target a trusted runtime build with a supported SDK; the stock Play Store Minecraft process is not advertised as patchable by the launcher.
 
 ## Adding a future feature
 
-1. Give it a stable unique ID and declare the runtime capabilities it requires.
-2. Implement a launcher-side module only for launcher controls and state.
-3. If it must run during gameplay, implement it against a documented, supported game/runtime API. Do not inject arbitrary code into the stock Play Store Minecraft process.
-4. Define a version compatibility range and a manifest listing the exact required runtime/game APIs. Reject incompatible versions before install/launch.
-5. Add the capability to the BDMod SDK only when a compatible runtime adapter actually implements it. A manifest declaration alone does not enable a feature.
-6. Install into that version's isolated profile, validate the result, and support disable/uninstall and rollback.
-7. Test install, launch, gameplay, crash recovery and uninstall on a physical ARM64 device before declaring the feature available.
+1. Give it a stable unique ID and declare required capabilities.
+2. Implement launcher controls separately from gameplay behavior.
+3. Define content through namespaced IDs and schemas; define gameplay interception only through documented hook points.
+4. Reject incompatible game/runtime/API versions before install or launch.
+5. Implement each capability in the runtime adapter before advertising it in the mod SDK.
+6. Install into an isolated profile and support disable, uninstall and rollback.
+7. Test install, launch, gameplay, crash recovery and uninstall on a physical ARM64 device before marking it available.
 
-## Runtime bridge
+## Current runtime status
 
-`NexusGameRuntimeBridge` is the adapter boundary. It advertises only real capabilities, launches the managed runtime and accepts extension installs only when implemented. The current stock-Minecraft adapter advertises launch-only capability. A runtime-specific adapter must be added for game data directories, native extension install, telemetry and feature commands.
-
-The registry and HUD snapshot types are only interfaces. They do not themselves read game memory, inject into Minecraft, draw overlays, or enable mods.
+`NexusGameRuntimeBridge` is the adapter boundary. The current stock-Minecraft adapter advertises launch-only capability. It does not install extensions, register custom content, expose mixin hooks, read game memory, or activate gameplay features. `BdModPackage` validates and extracts the unified archive to staging; it does not make the contents playable yet.
 
 ## Compatibility and safety rules
 
 - Stable IDs and versioned APIs; no reflection-based guesswork against unknown game builds.
-- Verify signatures/checksums where the package format provides them, validate paths and manifests, and never execute untrusted downloaded code automatically.
-- Isolate every version's game data and extension directory.
-- Show precise install/activation status and preserve user data on failed updates.
-- Keep unified BDMod content separate from trusted native game extensions.
+- Validate archive paths, metadata, dependencies, hashes/signatures where available, and content schemas.
+- Keep mods isolated by game version and mod profile.
+- Report conflicts and exact installation/activation state; preserve user data on failed updates.
+- Keep ordinary BDMod content separate from trusted native extensions.
 - Do not advertise a feature as active unless the runtime adapter confirms success.
