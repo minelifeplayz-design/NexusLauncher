@@ -983,8 +983,7 @@ private fun BuilderScreen() {
                                 val result = runCatching {
                                     withContext(Dispatchers.IO) {
                                         val sourceRoot = if (selectedTree != null) {
-                                            val refreshed = File(context.filesDir, "bdmod-projects/source-export-" + System.currentTimeMillis())
-                                            BdModProjectCompiler.importProjectTree(context, selectedTree, refreshed)
+                                            BdModProjectCompiler.importProjectTree(context, selectedTree, root)
                                         } else root
                                         val archive = File(context.filesDir, "bdmod-builds/" + summary.id + "-source.zip")
                                         BdModProjectCompiler.exportSourceProject(sourceRoot, archive)
@@ -1018,8 +1017,7 @@ private fun BuilderScreen() {
                             val result = runCatching {
                                 withContext(Dispatchers.IO) {
                                     val buildRoot = if (selectedTree != null) {
-                                        val refreshed = File(context.filesDir, "bdmod-projects/refreshed-" + System.currentTimeMillis())
-                                        BdModProjectCompiler.importProjectTree(context, selectedTree, refreshed)
+                                        BdModProjectCompiler.importProjectTree(context, selectedTree, root)
                                     } else root
                                     val freshSummary = BdModProjectCompiler.inspectProject(buildRoot)
                                     val outputDirectory = File(context.filesDir, "bdmod-builds")
