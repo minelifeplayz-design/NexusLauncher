@@ -71,6 +71,7 @@ private enum class Tab(val title: String) { Home("Home"), Versions("Versions"), 
 private fun NexusApp() {
     var tab by remember { mutableStateOf(Tab.Home) }
     var modTargetVersion by remember { mutableStateOf<String?>(null) }
+    var modTargetMode by remember { mutableStateOf("traditional") }
     Scaffold(containerColor = Bg, bottomBar = {
         NavigationBar(containerColor = Color(0xFF17181C), tonalElevation = 0.dp) {
             Tab.entries.forEach { item ->
@@ -93,11 +94,12 @@ private fun NexusApp() {
         Box(Modifier.fillMaxSize().padding(padding)) {
             when(tab) {
                 Tab.Home -> HomeScreen({ tab = Tab.Versions }, { tab = Tab.Mods })
-                Tab.Versions -> VersionsScreen(onOpenModLibrary = { version ->
+                Tab.Versions -> VersionsScreen(onOpenModLibrary = { version, mode ->
                     modTargetVersion = version
+                    modTargetMode = mode
                     tab = Tab.Mods
                 })
-                Tab.Mods -> ModsScreen(targetVersion = modTargetVersion)
+                Tab.Mods -> ModsScreen(targetVersion = modTargetVersion, targetMode = modTargetMode)
                 Tab.Settings -> SettingsScreen()
             }
         }
@@ -263,7 +265,7 @@ private fun sha256Of(file: java.io.File): String {
 }
 
 @Composable
-private fun VersionsScreen(onOpenModLibrary: (String) -> Unit) {
+private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
     val context = LocalContext.current
     var settingsVersion by remember { mutableStateOf<String?>(null) }
     val preferences = remember { context.getSharedPreferences("nexus_version_settings", Context.MODE_PRIVATE) }
@@ -333,7 +335,7 @@ private fun VersionsScreen(onOpenModLibrary: (String) -> Unit) {
         VersionWorkspace(
             version = settingsVersion!!,
             onBack = { settingsVersion = null },
-            onOpenLibrary = { onOpenModLibrary(settingsVersion!!) }
+            onOpenLibrary = { mode -> onOpenModLibrary(settingsVersion!!, mode) }
         )
         return
     }
@@ -436,7 +438,10 @@ private fun VersionsScreen(onOpenModLibrary: (String) -> Unit) {
                         Icon(Icons.Default.Tune, null); Spacer(Modifier.width(5.dp)); Text("Version settings")
                     }
                     OutlinedButton(
-                        onClick = { onOpenModLibrary(entry.version) },
+                        onClick = {
+                            val mode = context.getSharedPreferences("nexus_profile_" + entry.version, Context.MODE_PRIVATE).getString("mode", "traditional") ?: "traditional"
+                            onOpenModLibrary(entry.version, mode)
+                        },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(11.dp)
                     ) {
@@ -502,8 +507,8 @@ private fun VersionsScreen(onOpenModLibrary: (String) -> Unit) {
 }
 
 @Composable
-private fun ModsScreen(targetVersion: String?) {
-    var source by remember { mutableStateOf("Nexus Website") }
+private fun ModsScreen(targetVersion: String?, targetMode: String) {
+    var source by remember(targetVersion, targetMode) { mutableStateOf(if (targetVersion != null && targetMode == "traditional") "CurseForge" else "Nexus Website") }
     val pageUrl = if (source == "CurseForge") {
         "https://www.curseforge.com/minecraft-bedrock"
     } else {
