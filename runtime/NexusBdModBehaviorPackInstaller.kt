@@ -1,0 +1,207 @@
+package org.levimc.launcher.core.mods
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import org.levimc.launcher.core.versions.GameVersion
+import org.levimc.launcher.settings.FeatureSettings
+import org.levimc.launcher.util.LauncherStorage
+import java.io.File
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+
+/** Converts supported Nexus scripts/data into a real Bedrock behavior pack. */
+object NexusBdModBehaviorPackInstaller {
+    @JvmStatic
+    fun install(context: Context, archive: File, manifest: JSONObject, version: GameVersion): String {
+        val id = manifest.optString("id", "")
+        require(id.matches(Regex("[a-z0-9][a-z0-9._-]{1,63}"))) { "Invalid BDMod ID." }
+        val root = gameDataRoot(context, version)
+        val packs = File(root, "behavior_packs")
+        check(packs.isDirectory || packs.mkdirs()) { "Could not create behavior_packs." }
+        val target = File(packs, "nexus-$id").canonicalFile
+        require(target.path.startsWith(packs.canonicalPath + File.separator)) { "Unsafe pack path." }
+        ZipFile(archive).use { zip ->
+            val entries = zip.entries().asSequence().filterNot { it.isDirectory }.map { it to safe(it.name) }.toList()
+            val entrypoint = manifest.optString("entrypoint", "").trim()
+            val main = entries.firstOrNull { entrypoint.isNotEmpty() && it.second == safe(entrypoint) }
+            val definitions = entries.filter { (_, p) -> p.startsWith("data/items/") || p.startsWith("data/blocks/") ||
+                p.startsWith("data/entities/") || p.startsWith("data/recipes/") || p.startsWith("data/dimensions/") }
+            require(main != null || definitions.isNotEmpty()) { "BDMod has no valid script entrypoint or supported data definitions." }
+            require(!target.exists()) { "A content pack for $id is already installed in this profile." }
+            val staging = File(packs, ".nexus-$id-${UUID.randomUUID()}").canonicalFile
+            check(staging.mkdirs()) { "Could not create pack staging directory." }
+            val packId = uuid("pack:$id")
+            try {
+                entries.filter { it.second.startsWith("scripts/") }.forEach { (entry, p) ->
+                    copy(zip, entry, File(staging, p), staging)
+                }
+                definitions.forEach { (entry, p) ->
+                    when {
+                        p.startsWith("data/items/") -> definition(zip, entry, p, staging, "items", "item")
+                        p.startsWith("data/blocks/") -> definition(zip, entry, p, staging, "blocks", "block")
+                        p.startsWith("data/entities/") -> definition(zip, entry, p, staging, "entities", "entity")
+                        p.startsWith("data/recipes/") -> definition(zip, entry, p, staging, "recipes", "recipe")
+                        p.startsWith("data/dimensions/") -> dimension(zip, entry, p, staging)
+                    }
+                }
+                val modules = JSONArray().put(JSONObject().put("type", "data").put("uuid", uuid("data:$id")).put("version", versionArray()))
+                val dependencies = JSONArray()
+                if (main != null) {
+                    val source = zip.getInputStream(main.first).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    require(source.toByteArray(Charsets.UTF_8).size <= 512 * 1024) { "JavaScript entrypoint exceeds 512 KB." }
+                    val scriptDir = File(staging, "scripts")
+                    check(scriptDir.isDirectory || scriptDir.mkdirs()) { "Could not create scripts directory." }
+                    File(scriptDir, "nexus_runtime.js").writeText(runtimeScript(id, source), Charsets.UTF_8)
+                    modules.put(JSONObject().put("type", "script").put("language", "javascript")
+                        .put("entry", "scripts/nexus_runtime.js").put("uuid", uuid("script:$id")).put("version", versionArray()))
+                    dependencies.put(JSONObject().put("module_name", "@minecraft/server").put("version", "1.17.0"))
+                }
+                writeJson(File(staging, "manifest.json"), JSONObject().put("format_version", 2)
+                    .put("header", JSONObject().put("name", manifest.optString("name", id) + " · Nexus")
+                        .put("description", manifest.optString("description", "Nexus BDMod"))
+                        .put("uuid", packId).put("version", versionArray()).put("min_engine_version", JSONArray().put(1).put(21).put(80)))
+                    .put("modules", modules).put("dependencies", dependencies))
+                check(staging.renameTo(target)) { "Could not finalize behavior pack." }
+                activate(root, target)
+            } catch (error: Throwable) {
+                staging.deleteRecursively()
+                throw error
+            }
+            return "Installed live Bedrock behavior pack. Supported api.on events are connected to Minecraft Script API; advanced dimension rules and GLSL shaders still require separate adapters."
+        }
+    }
+
+    @JvmStatic
+    fun activateInstalledPacks(context: Context, version: GameVersion?) {
+        if (version == null) return
+        runCatching {
+            val root = gameDataRoot(context, version)
+            File(root, "behavior_packs").listFiles()?.filter { it.isDirectory && it.name.startsWith("nexus-") }?.forEach {
+                val manifest = File(it, "manifest.json")
+                if (manifest.isFile) activate(root, it)
+            }
+        }
+    }
+
+    private fun gameDataRoot(context: Context, version: GameVersion): File {
+        val prefs = context.getSharedPreferences("content_management", Context.MODE_PRIVATE)
+        val raw = prefs.getString("storage_type", "INTERNAL") ?: "INTERNAL"
+        val type = runCatching { FeatureSettings.StorageType.valueOf(raw) }.getOrDefault(FeatureSettings.StorageType.INTERNAL)
+        return LauncherStorage.getContentGameDataDir(context, version.getStorageProfileId(),
+            LauncherStorage.normalizeContentStorageType(type, version.versionIsolation))
+    }
+
+    private fun runtimeScript(id: String, source: String): String {
+        val prefix = listOf(
+            "import { world, system } from \\"@minecraft/server\\";",
+            "const __nexusHandlers = new Map();",
+            "const api = { log(m) { console.warn(\\"[Nexus/$id] \\" + String(m).slice(0,2048)); }, on(n,h) { if(typeof n!==\\"string\\"||typeof h!==\\"function\\") throw new Error(\\"Invalid api.on registration\\"); const a=__nexusHandlers.get(n)||[]; if(a.length>=128) throw new Error(\\"Handler limit reached\\"); a.push(h); __nexusHandlers.set(n,a); } }; globalThis.api=api;",
+            "function __nexusDispatch(n,p) { const s=JSON.stringify(p||{}).slice(0,65536); for(const h of [...(__nexusHandlers.get(n)||[])]) { try { h(s); } catch(e) { console.warn(\\"[Nexus/$id] handler failed: \\"+String(e)); } } }",
+            "function __nexusBind(e,n,m) { if(e&&typeof e.subscribe===\\"function\\") e.subscribe(v=>{ try{__nexusDispatch(n,m(v));}catch(x){console.warn(String(x));} }); }"
+        ).joinToString("\n")
+        val events = listOf(
+            "__nexusBind(world.afterEvents.playerSpawn,\\"player.join\\",e=>({playerId:e.player.id,name:e.player.name,initialSpawn:!!e.initialSpawn}));",
+            "__nexusBind(world.afterEvents.playerLeave,\\"player.leave\\",e=>({playerId:e.playerId,name:e.playerName}));",
+            "__nexusBind(world.afterEvents.entitySpawn,\\"entity.spawn\\",e=>({entityId:e.entity.id,typeId:e.entity.typeId}));",
+            "__nexusBind(world.afterEvents.entityDie,\\"entity.die\\",e=>({entityId:e.deadEntity.id,typeId:e.deadEntity.typeId}));",
+            "__nexusBind(world.afterEvents.playerBreakBlock,\\"block.break\\",e=>({playerId:e.player.id,blockId:e.brokenBlockPermutation.type.id,x:e.block.location.x,y:e.block.location.y,z:e.block.location.z}));",
+            "__nexusBind(world.afterEvents.playerPlaceBlock,\\"block.place\\",e=>({playerId:e.player.id,blockId:e.block.typeId,x:e.block.location.x,y:e.block.location.y,z:e.block.location.z}));",
+            "__nexusBind(world.afterEvents.itemUse,\\"item.use\\",e=>({playerId:e.source.id,itemId:e.itemStack.typeId}));",
+            "system.runInterval(()=>__nexusDispatch(\\"world.tick\\",{tick:system.currentTick}),1);"
+        ).joinToString("\n")
+        return prefix + "\n" + source + "\n" + events + "\n"
+    }
+
+    private fun definition(zip: ZipFile, entry: ZipEntry, path: String, root: File, folder: String, kind: String) {
+        require(path.endsWith(".json", true)) { "Data definition must be JSON: $path" }
+        val src = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        require(src.toByteArray(Charsets.UTF_8).size <= 256 * 1024) { "Definition too large: $path" }
+        val j = JSONObject(src)
+        val key = when(kind) { "item" -> "minecraft:item"; "block" -> "minecraft:block"; "entity" -> "minecraft:entity"; else -> "" }
+        val out = when {
+            kind == "recipe" -> { require(j.has("minecraft:recipe_shaped") || j.has("minecraft:recipe_shapeless")) { "Recipe must use a Bedrock recipe schema: $path" }; j }
+            j.has(key) -> j
+            kind == "item" -> {
+                val c = j.optJSONObject("components") ?: JSONObject()
+                if (!c.has("minecraft:max_stack_size")) c.put("minecraft:max_stack_size", 64)
+                if (!c.has("minecraft:icon")) c.put("minecraft:icon", "apple")
+                JSONObject().put("format_version","1.21.80").put(key,JSONObject()
+                    .put("description",JSONObject().put("identifier",id(j,path)).put("menu_category",JSONObject().put("category","items")))
+                    .put("components",c))
+            }
+            kind == "block" -> {
+                val c = j.optJSONObject("components") ?: JSONObject()
+                if (!c.has("minecraft:geometry")) c.put("minecraft:geometry","minecraft:geometry.full_block")
+                if (!c.has("minecraft:material_instances")) c.put("minecraft:material_instances",JSONObject().put("*",JSONObject().put("texture","stone").put("render_method","opaque")))
+                JSONObject().put("format_version","1.21.80").put(key,JSONObject()
+                    .put("description",JSONObject().put("identifier",id(j,path)).put("menu_category",JSONObject().put("category","construction")))
+                    .put("components",c))
+            }
+            else -> {
+                val c = j.optJSONObject("components") ?: JSONObject()
+                if (!c.has("minecraft:type_family")) c.put("minecraft:type_family",JSONObject().put("family",JSONArray().put("nexus_custom").put("mob")))
+                if (!c.has("minecraft:health")) c.put("minecraft:health",JSONObject().put("value",20).put("max",20))
+                if (!c.has("minecraft:physics")) c.put("minecraft:physics",JSONObject())
+                JSONObject().put("format_version","1.21.80").put(key,JSONObject()
+                    .put("description",JSONObject().put("identifier",id(j,path)).put("is_spawnable",true).put("is_summonable",true).put("is_experimental",false))
+                    .put("components",c))
+            }
+        }
+        writeJson(File(root,"$folder/${path.substringAfter("data/$folder/")}"),out)
+    }
+
+    private fun dimension(zip: ZipFile, entry: ZipEntry, path: String, root: File) {
+        val j = JSONObject(zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() })
+        val identifier = id(j,path)
+        val minY = j.optInt("minY",-64); val height = j.optInt("heightRange",384)
+        require(minY in -512..512 && height in 16..1024 && minY+height<=512) { "Invalid dimension height." }
+        val c = JSONObject().put("minecraft:generation",JSONObject().put("generator_type","void"))
+            .put("minecraft:dimension_height",JSONObject().put("min_y",minY).put("height_range",height))
+            .put("minecraft:default_biome",JSONObject().put("biome",j.optString("defaultBiome","minecraft:plains")))
+        if (!j.isNull("cloudHeight")) c.put("minecraft:clouds",JSONObject().put("height",j.optInt("cloudHeight",128)))
+        val out = JSONObject().put("format_version","1.26.50").put("minecraft:dimension",JSONObject()
+            .put("description",JSONObject().put("identifier",identifier)).put("components",c))
+        writeJson(File(root,"dimensions/${identifier.replace(':','/')}.json"),out)
+    }
+
+    private fun id(j: JSONObject,path: String): String {
+        val value = j.optString("id",j.optString("identifier","")).trim()
+        require(value.matches(Regex("[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,128}")) &&
+            value.substringAfter(':').split('/').none { it.isBlank() || it=="." || it==".." }) { "Invalid namespaced id in $path" }
+        return value
+    }
+
+    private fun copy(zip: ZipFile, entry: ZipEntry, file: File, root: File) {
+        val dest = file.canonicalFile
+        require(dest.path.startsWith(root.canonicalPath + File.separator)) { "Unsafe output path." }
+        val parent = dest.parentFile ?: error("Invalid output path.")
+        check(parent.isDirectory || parent.mkdirs()) { "Could not create output directory." }
+        zip.getInputStream(entry).use { input -> dest.outputStream().buffered().use { output -> input.copyTo(output) } }
+    }
+    private fun writeJson(file: File, j: JSONObject) {
+        val parent = file.parentFile ?: error("Invalid JSON path.")
+        check(parent.isDirectory || parent.mkdirs()) { "Could not create output directory." }
+        file.writeText(j.toString(2) + "\n", Charsets.UTF_8)
+    }
+    private fun activate(root: File, pack: File) {
+        val header = JSONObject(File(pack,"manifest.json").readText(Charsets.UTF_8)).getJSONObject("header")
+        val worlds = File(root,"minecraftWorlds")
+        worlds.listFiles()?.filter { it.isDirectory && File(it,"level.dat").isFile }?.forEach { world ->
+            val file = File(world,"world_behavior_packs.json")
+            val array = if(file.isFile) runCatching { JSONArray(file.readText(Charsets.UTF_8)) }.getOrDefault(JSONArray()) else JSONArray()
+            if ((0 until array.length()).none { array.optJSONObject(it)?.optString("pack_id")==header.getString("uuid") }) {
+                array.put(JSONObject().put("pack_id",header.getString("uuid")).put("version",header.getJSONArray("version")))
+                file.writeText(array.toString(2),Charsets.UTF_8)
+            }
+        }
+    }
+    private fun uuid(v:String)=UUID.nameUUIDFromBytes(("nexus:"+v).toByteArray(Charsets.UTF_8)).toString()
+    private fun versionArray()=JSONArray().put(1).put(0).put(0)
+    private fun safe(raw:String):String {
+        require(raw.isNotBlank()&&!raw.startsWith("/")&&!raw.contains('\\')) { "Unsafe BDMod path." }
+        val p=raw.split('/'); require(p.none { it.isBlank()||it=="."||it==".." }) { "Unsafe BDMod path." }
+        return p.joinToString("/")
+    }
+}

@@ -243,6 +243,8 @@ def patch_external_apk_import(runtime: Path) -> None:
         }
         refreshContentCounts();
         handleNexusImportIntent();
+        org.levimc.launcher.core.mods.NexusBdModBehaviorPackInstaller.activateInstalledPacks(
+                getApplicationContext(), versionManager.getSelectedVersion());
     }
 
     private void handleNexusImportIntent() {
@@ -336,8 +338,8 @@ def patch_external_apk_import(runtime: Path) -> None:
             return;
         }
         new android.app.AlertDialog.Builder(this)
-                .setTitle("Install native BDMod?")
-                .setMessage("This package contains executable native code. It can run inside Minecraft with the permissions of the game process. Only install modules from developers you trust. The module will be installed into the selected profile and loaded the next time you launch it.")
+                .setTitle("Install Nexus BDMod?")
+                .setMessage("This package may contain executable native code and/or a Bedrock behavior pack with scripts and data. Native code runs inside the Minecraft process. Review the source and install only mods you trust. Supported content packs are enabled for existing worlds in the selected profile.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Install", (dialog, which) -> {
                     new Thread(() -> {
@@ -470,6 +472,9 @@ object NexusBdModImporter {
             require(packageVersion.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?"))) {
                 "BDMod version must use semantic versioning."
             }
+            if (manifest.optJSONObject("native") == null && nativePaths.isEmpty()) {
+                return NexusBdModBehaviorPackInstaller.install(context, archive, manifest, version)
+            }
             val capabilities = manifest.optJSONArray("capabilities") ?: JSONArray()
             val hasNativePermission = (0 until capabilities.length()).any { capabilities.optString(it) == "native.code" }
             require(hasNativePermission) {
@@ -597,8 +602,11 @@ object NexusBdModImporter {
                 finalDirectory.deleteRecursively()
                 "The native module was written but the Bedrock mod manager did not recognize it."
             }
+            val contentResult = runCatching {
+                NexusBdModBehaviorPackInstaller.install(context, archive, manifest, version)
+            }.getOrElse { "Native module installed, but content pack installation failed: " + (it.message ?: "unknown error") }
             return "Installed " + name + " (" + packageVersion + ") into profile '" +
-                version.directoryName + "' for " + activeAbi + ". It will load on the next game launch if its Minecraft version requirement matches."
+                version.directoryName + "' for " + activeAbi + ". It will load on the next game launch if its Minecraft version requirement matches. " + contentResult
         }
     }
 

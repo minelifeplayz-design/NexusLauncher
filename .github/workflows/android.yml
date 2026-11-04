@@ -103,6 +103,10 @@ jobs:
 
       - name: Apply Nexus branding and runtime safety patches
         run: python3 nexus/scripts/prepare_nexus_runtime.py runtime/LeviLaunchroid --nexus-repo nexus
+      - name: Install Nexus behavior pack runtime adapter
+        run: |
+          mkdir -p runtime/LeviLaunchroid/app/src/main/java/org/levimc/launcher/core/mods
+          cp nexus/runtime/NexusBdModBehaviorPackInstaller.kt runtime/LeviLaunchroid/app/src/main/java/org/levimc/launcher/core/mods/NexusBdModBehaviorPackInstaller.kt
 
       - name: Prepare CI-only Firebase configuration
         working-directory: runtime/LeviLaunchroid

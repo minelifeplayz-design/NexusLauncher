@@ -65,6 +65,7 @@ The module executes native code in the game process. It can crash the game or ac
 
 ## Current limits
 
+- Script-only and data-only BDMods can be translated into a Bedrock behavior pack. The supported `api.on` events (player join/leave, entity spawn/death, block break/place, item use, and world tick) are bridged to the live Bedrock Script API. Existing worlds are activated during install and pack activation is refreshed when the client starts. This generated script runs in Bedrock's own Script API, not in the companion Rhino process.
 - Native `.so` loading is wired to the selected profile's native loader. Actual gameplay changes depend on the module being compiled correctly for the pinned runtime and the selected Minecraft version.
 - Current import supports one primary native library per `.bdmod`; dependent shared-library staging and native module updates/uninstall UI still need work.
 - JavaScript entrypoints in the companion BDMod engine are not yet invoked by native game events. Companion event subscriptions are not the live Bedrock event bus.
