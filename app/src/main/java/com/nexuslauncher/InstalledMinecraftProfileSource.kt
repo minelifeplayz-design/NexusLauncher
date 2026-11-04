@@ -24,10 +24,10 @@ internal object InstalledMinecraftProfileSource {
             val packageInfo = if (Build.VERSION.SDK_INT >= 33) {
                 context.packageManager.getPackageInfo(
                     "com.mojang.minecraftpe",
-                    PackageManager.PackageInfoFlags.of(PackageManager.GET_ACTIVITIES.toLong())
+                    PackageManager.PackageInfoFlags.of(0L)
                 )
             } else {
-                context.packageManager.getPackageInfo("com.mojang.minecraftpe", PackageManager.GET_ACTIVITIES)
+                context.packageManager.getPackageInfo("com.mojang.minecraftpe", 0)
             }
             val appInfo = packageInfo.applicationInfo
                 ?: throw IOException("Android did not expose the installed Minecraft application.")
