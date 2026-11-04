@@ -151,7 +151,7 @@ def merge_sources(nexus: Path, runtime: Path) -> None:
     # The upstream splash activity normally performs these startup tasks. Nexus
     # becomes the launcher activity, so preserve its storage and signature-rule
     # initialization directly in the Nexus activity.
-    startup_anchor = "        super.onCreate(savedInstanceState)\\n        setContent"
+    startup_anchor = "        super.onCreate(savedInstanceState)\n        setContent"
     startup_replacement = """        super.onCreate(savedInstanceState)
         Thread { runCatching { org.levimc.launcher.util.LauncherStorage.ensureNoMedia(applicationContext) } }.start()
         runCatching { org.levimc.launcher.preloader.PreloaderSignatureRulesManager.refreshOnLauncherStart(applicationContext) }
