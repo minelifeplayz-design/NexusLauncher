@@ -1,8 +1,13 @@
 name: Build Nexus Launcher (single APK)
 
 on:
-  # Manual only. No APK is built or published on push.
   workflow_dispatch:
+  # One-time authorized build trigger. This path is removed from the trigger after this build.
+  push:
+    branches:
+      - feature/bedrock-runtime-integration
+    paths:
+      - ".github/build-now.trigger"
 
 permissions:
   contents: read
