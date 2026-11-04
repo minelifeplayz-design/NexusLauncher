@@ -54,9 +54,9 @@ private val Surface2 = Color(0xFF24262C)
 private val Red = Color(0xFFE54857)
 private val Muted = Color(0xFF9B9DA6)
 private const val MINECRAFT_PACKAGE = "com.mojang.minecraftpe"
-private const val NEXUS_RUNTIME_PACKAGE = "com.nexuslauncher.client"
-private const val NEXUS_IMPORT_ACTION = "com.nexuslauncher.client.IMPORT_MINECRAFT_APK"
-private const val NEXUS_BDMOD_IMPORT_ACTION = "com.nexuslauncher.client.IMPORT_BDMOD"
+private const val NEXUS_RUNTIME_PACKAGE = "com.nexuslauncher"
+private const val NEXUS_IMPORT_ACTION = "com.nexuslauncher.IMPORT_MINECRAFT_APK"
+private const val NEXUS_BDMOD_IMPORT_ACTION = "com.nexuslauncher.IMPORT_BDMOD"
 private const val NEXUS_RUNTIME_MAIN_ACTIVITY = "org.levimc.launcher.ui.activities.MainActivity"
 private const val NEXUS_CLIENT_BUILDS_URL = "https://github.com/minelifeplayz-design/NexusLauncher/actions/workflows/android.yml?query=branch%3Afeature%2Fbedrock-runtime-integration"
 private const val LEGACY_APK_ARCHIVE_URL = "https://www.apksum.com/app/minecraft/com.mojang.minecraftpe"
@@ -94,12 +94,12 @@ private fun NexusApp() {
         val intent = context.packageManager.getLaunchIntentForPackage(NEXUS_RUNTIME_PACKAGE)
         if (intent != null) {
             runCatching { context.startActivity(intent) }
-                .onFailure { Toast.makeText(context, "Could not open the Nexus Bedrock Client.", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, "Could not open the Nexus runtime.", Toast.LENGTH_LONG).show() }
         } else {
             runCatching {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(NEXUS_CLIENT_BUILDS_URL)))
             }.onFailure {
-                Toast.makeText(context, "Open the NexusLauncher GitHub Actions page to download the Bedrock Client APK.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Open the NexusLauncher GitHub Actions page to download the Bedrock runtime APK.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -184,7 +184,7 @@ private fun HomeScreen(
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface1).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("CURRENT INSTALLATION", color = Muted, fontSize = 10.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.Bold)
             Text("Version manager", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("Import Minecraft builds into named, isolated game profiles. The Bedrock Client handles the game files and launch process.", color = Muted, fontSize = 12.sp)
+            Text("Import Minecraft builds into named, isolated game profiles. The Bedrock runtime handles the game files and launch process.", color = Muted, fontSize = 12.sp)
             Button(onClick = versions, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
                 Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Manage versions", fontWeight = FontWeight.Bold)
             }
@@ -195,7 +195,7 @@ private fun HomeScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = Red)
             ) {
                 Icon(Icons.Default.SportsEsports, null); Spacer(Modifier.width(8.dp))
-                Text(if (runtimeInstalled) "Open Nexus Bedrock Client" else "Get Bedrock Client APK", fontWeight = FontWeight.Bold)
+                Text(if (runtimeInstalled) "Open Nexus runtime" else "Get Bedrock runtime APK", fontWeight = FontWeight.Bold)
             }
             if (!runtimeInstalled) {
                 Text("Download the nexus-bedrock-client-debug-apk artifact from the latest successful GitHub Actions run, install it, then return here. The client hosts the real game runtime and named profiles.", color = Muted, fontSize = 11.sp)
@@ -209,7 +209,7 @@ private fun HomeScreen(
                     Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Launch system Minecraft directly")
                 }
             } else {
-                Text("Install a licensed Minecraft copy from Google Play to enable the Bedrock Client runtime.", color = Muted, fontSize = 11.sp)
+                Text("Install a licensed Minecraft copy from Google Play to enable the Bedrock runtime runtime.", color = Muted, fontSize = 11.sp)
             }
             Text("Minecraft keeps its normal touch-screen controls.", color = Muted, fontSize = 11.sp)
         }
@@ -454,9 +454,9 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
                 context.startActivity(importIntent)
-                importMessage = "Sent $displayName to Nexus Bedrock Client. In the client, choose a unique instance ID. Import the same build again with a different ID to keep another isolated copy."
+                importMessage = "Sent $displayName to Nexus runtime. In the client, choose a unique instance ID. Import the same build again with a different ID to keep another isolated copy."
             }.onFailure { error ->
-                importMessage = "Could not open the Bedrock Client import flow: ${error.message ?: "unknown error"}. Check that the client APK is installed."
+                importMessage = "Could not open the Bedrock runtime import flow: ${error.message ?: "unknown error"}. Check that the client APK is installed."
             }
         }
     }
@@ -517,7 +517,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
             }
         }
         Text(
-            "Third-party archive; Nexus cannot certify its files. Import inside Nexus Bedrock Client to check the APK signing certificate against your installed Play Store Minecraft copy. Builds before 1.21.80 are experimental.",
+            "Third-party archive; Nexus cannot certify its files. Import inside Nexus runtime to check the APK signing certificate against your installed Play Store Minecraft copy. Builds before 1.21.80 are experimental.",
             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
         )
 
@@ -539,10 +539,10 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                     }) { Icon(Icons.Default.PlayArrow, null); Text("Launch") }
                 }
                 HorizontalDivider(color = Surface2)
-                Text("This system-installed copy is separate from Nexus managed profiles. Use Nexus Bedrock Client for named instances, isolated worlds, settings, and native mod loading.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("This system-installed copy is separate from Nexus managed profiles. Use Nexus runtime for named instances, isolated worlds, settings, and native mod loading.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             } else {
                 Text("No system installation detected", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("Import APK or APKS files through Nexus Bedrock Client to create runnable named profiles.", color = Muted, fontSize = 12.sp)
+                Text("Import APK or APKS files through Nexus runtime to create runnable named profiles.", color = Muted, fontSize = 12.sp)
             }
             OutlinedButton(onClick = { installedVersion = getInstalledMinecraftVersion(context) }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(7.dp)); Text("Refresh system status")
@@ -652,9 +652,9 @@ private fun ModsScreen(targetVersion: String?, targetMode: String) {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
                 context.startActivity(intent)
-                engineMessage = "Sent $displayName to the Bedrock Client. Select the target Minecraft profile there and approve the native-code permission. The installed native module loads at the next game launch."
+                engineMessage = "Sent $displayName to the Bedrock runtime. Select the target Minecraft profile there and approve the native-code permission. The installed native module loads at the next game launch."
             }.onFailure { error ->
-                engineMessage = "Could not open the Bedrock Client mod installer: ${error.message ?: "unknown error"}"
+                engineMessage = "Could not open the Bedrock runtime mod installer: ${error.message ?: "unknown error"}"
             }
         }
     }
@@ -757,7 +757,7 @@ private fun ModsScreen(targetVersion: String?, targetMode: String) {
                 onClick = { installBdModPicker.launch(arrayOf("application/octet-stream", "*/*")) },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.Extension, null); Spacer(Modifier.width(7.dp)); Text("Install native gameplay module in Bedrock Client")
+                Icon(Icons.Default.Extension, null); Spacer(Modifier.width(7.dp)); Text("Install native gameplay module in Bedrock runtime")
             }
             Text(
                 "Live gameplay loading currently requires a compiled native module for the device ABI and Minecraft version. The client asks for permission before loading native code. Script-only, data-only and shader declarations are not yet live gameplay features.",
@@ -1147,7 +1147,7 @@ private fun BuilderScreen() {
             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Text(
-            "Precompiled native modules can be packaged when nexus.json declares native.code and maps each shared library to a supported ABI. The Nexus Bedrock Client asks for permission and installs the selected module into a game profile; compatible modules load on the next launch. This builder does not include an on-device NDK/Clang compiler, so native source must be compiled separately with the pinned client SDK. JavaScript game-event bridging, live data registries and shader rendering remain separate runtime integrations.",
+            "Precompiled native modules can be packaged when nexus.json declares native.code and maps each shared library to a supported ABI. The Nexus runtime asks for permission and installs the selected module into a game profile; compatible modules load on the next launch. This builder does not include an on-device NDK/Clang compiler, so native source must be compiled separately with the pinned client SDK. JavaScript game-event bridging, live data registries and shader rendering remain separate runtime integrations.",
             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
         )
     }
@@ -1201,7 +1201,7 @@ private fun SettingsScreen() {
         SettingInfo(Icons.Default.Person, "Nexus account", "No account is connected in this offline launcher build.")
         Text("ABOUT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         SettingInfo(Icons.Default.Info, "Version", "$appVersion · Android companion build")
-        Text("Graphics presets can be applied to the matching imported profile through Nexus Bedrock Client. Minecraft may need a restart to pick up changed options.", color = Muted, fontSize = 11.sp)
+        Text("Graphics presets can be applied to the matching imported profile through Nexus runtime. Minecraft may need a restart to pick up changed options.", color = Muted, fontSize = 11.sp)
     }
 }
 
