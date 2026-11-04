@@ -1,9 +1,9 @@
 name: Build Nexus Android APKs
 
 on:
+  # Deliberately manual while runtime integration is under development.
+  # Pushes must not produce APK artifacts until explicitly requested.
   workflow_dispatch:
-  push:
-    branches: [ "main", "feature/**" ]
 
 permissions:
   contents: read
