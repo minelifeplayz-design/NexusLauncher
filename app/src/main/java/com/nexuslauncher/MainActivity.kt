@@ -583,7 +583,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                 ) {
                     if (downloadingVersion == entry.version) {
                         CircularProgressIndicator(
-                            progress = { downloadProgress / 100f },
+                            progress = downloadProgress / 100f,
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
                             color = Color.White
