@@ -9,6 +9,7 @@ import android.provider.OpenableColumns
 import android.os.Build
 import android.net.Uri
 import android.content.Intent
+import android.app.Activity
 import android.content.Context
 import android.content.ClipData
 import androidx.core.content.FileProvider
@@ -39,6 +40,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import org.jsoup.Jsoup
+import org.levimc.launcher.core.minecraft.MinecraftLauncher
+import org.levimc.launcher.core.versions.GameVersion
+import org.levimc.launcher.core.versions.VersionManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,13 +96,7 @@ private fun NexusApp() {
     var tab by remember { mutableStateOf(Tab.Home) }
     var modTargetVersion by remember { mutableStateOf<String?>(null) }
     var modTargetMode by remember { mutableStateOf("traditional") }
-    val launchBedrockClient: () -> Unit = {
-        runCatching {
-            context.startActivity(Intent().setClassName(context, NEXUS_RUNTIME_MAIN_ACTIVITY))
-        }.onFailure {
-            Toast.makeText(context, "Could not open the embedded Bedrock runtime: ${it.message ?: "unknown error"}", Toast.LENGTH_LONG).show()
-        }
-    }
+    val launchBedrockClient: () -> Unit = { tab = Tab.Versions }
     Scaffold(containerColor = Bg, bottomBar = {
         NavigationBar(containerColor = Color(0xFF17181C), tonalElevation = 0.dp) {
             Tab.entries.forEach { item ->
@@ -185,7 +186,7 @@ private fun HomeScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = Red)
             ) {
                 Icon(Icons.Default.SportsEsports, null); Spacer(Modifier.width(8.dp))
-                Text("Open embedded runtime", fontWeight = FontWeight.Bold)
+                Text("View isolated profiles", fontWeight = FontWeight.Bold)
             }
             if (minecraftInstalled) {
                 OutlinedButton(
@@ -348,8 +349,27 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
     var channel by remember { mutableStateOf("Release") }
     var catalogue by remember { mutableStateOf(bedrockVersionCatalogue) }
     var providerStatus by remember { mutableStateOf("Loading live version sources…") }
+    var profiles by remember { mutableStateOf<List<GameVersion>>(emptyList()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    fun refreshProfiles() {
+        VersionManager.initializeAsync(context) { manager ->
+            Handler(Looper.getMainLooper()).post {
+                profiles = manager.getCustomVersions().toList()
+            }
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshProfiles()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(Unit) {
+        refreshProfiles()
         runCatching { fetchBedrockVersionCatalogue() }
             .onSuccess { live ->
                 if (live.isNotEmpty()) {
@@ -425,6 +445,36 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                 downloadProgress = 0
             }
         }
+    }
+
+    fun playProfile(profile: GameVersion) {
+        val activity = context as? Activity
+        if (activity == null) {
+            launchInfo = "Could not access the Android activity to launch Minecraft."
+            return
+        }
+        val manager = VersionManager.get(context)
+        val selected = manager.getCustomVersions().firstOrNull { it.directoryName == profile.directoryName }
+        if (selected == null) {
+            launchInfo = "That profile is no longer available. Refreshing the profile list…"
+            refreshProfiles()
+            return
+        }
+        manager.selectVersion(selected)
+        launchInfo = "Starting Minecraft ${selected.versionCode}…"
+        MinecraftLauncher(activity).launch(Intent(), selected, object : MinecraftLauncher.LaunchCallback {
+            override fun onLaunchStarted() {
+                Handler(Looper.getMainLooper()).post {
+                    launchInfo = "Launching Minecraft ${selected.versionCode} in its isolated profile."
+                }
+            }
+
+            override fun onLaunchFailed(error: Exception) {
+                Handler(Looper.getMainLooper()).post {
+                    launchInfo = "Could not launch Minecraft ${selected.versionCode}: ${error.message ?: error.javaClass.simpleName}"
+                }
+            }
+        })
     }
 
     val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -506,8 +556,40 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                 }
             }
         }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface1).padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("YOUR ISOLATED PROFILES", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text("${profiles.size} profile(s) stored inside Nexus", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                IconButton(onClick = { refreshProfiles() }) { Icon(Icons.Default.Refresh, "Refresh profiles", tint = Muted) }
+            }
+            if (profiles.isEmpty()) {
+                Text("No profiles yet. Tap Install version, clone your installed Minecraft, or use the one Import APK option above.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            } else {
+                profiles.forEach { profile ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Surface2).padding(11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(profile.displayName?.takeIf { it.isNotBlank() } ?: "Minecraft ${profile.versionCode}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text("Version ${profile.versionCode} · ID ${profile.directoryName}", color = Muted, fontSize = 10.sp)
+                            if (profile.needsRepair) Text("Needs repair", color = Red, fontSize = 10.sp)
+                        }
+                        Button(onClick = { playProfile(profile) }, enabled = !profile.needsRepair) {
+                            Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("Play")
+                        }
+                    }
+                }
+            }
+        }
         Text(
-            "Third-party archive; Nexus cannot certify its files. Import inside Nexus runtime to check the APK signing certificate against your installed Play Store Minecraft copy. Builds before 1.21.80 are experimental.",
+            "Third-party archive; Nexus cannot certify its files. Imported builds are checked by the embedded runtime against the installed Play Store Minecraft signing-certificate lineage. Builds before 1.21.80 are experimental.",
             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
         )
 
