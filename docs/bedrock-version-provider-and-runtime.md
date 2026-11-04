@@ -1,4 +1,10 @@
-# Bedrock version catalogue and runtime direction
+# Bedrock version catalogue and single-app runtime direction
+
+## Required product architecture
+
+Nexus must ship as **one installed app / one APK**. The version catalogue, provider/download UI, profile manager, BedLoader, and Bedrock runtime belong inside that same app. A version's APK is an input artifact, not a second app to install with Android's package installer. Nexus should verify the source package, extract supported APK/split contents into an isolated profile, and launch that profile through the embedded Bedrock runtime. The user's separately installed Minecraft app must remain untouched.
+
+The current branch is still transitional: it has a launcher package (`com.nexuslauncher`) and a separate runtime package (`com.nexuslauncher.client`) connected by intents. That is not yet compliant with the single-app requirement. The implementation milestone is to merge the launcher UI and runtime activity/native loading path into one application ID, manifest, launcher activity, and APK, while retaining per-version profile directories and data isolation. Do not enable the final Install/Play flow until the merged runtime can launch a supported version.
 
 ## Provider decision
 
@@ -19,7 +25,7 @@ The Version Manager can copy a user-selected single APK into Nexus app-private s
 
 It checks that the package name is com.mojang.minecraftpe and calculates a SHA-256 fingerprint. The package-name check does not authenticate the publisher or prove license ownership. Split APK sets and XAPK/APKS bundles are not supported in this stage.
 
-The APK remains inside Nexus storage. This prototype does not install it over the system Minecraft app. It also does not launch the imported APK: the Bedrock container/runtime and native-library loading pipeline are not yet integrated.
+The APK remains inside Nexus storage. This prototype does not install it over the system Minecraft app. It also does not yet launch the imported APK through the embedded runtime. The final single-app flow must keep the package inside Nexus-managed storage and use the runtime's supported extraction/native loading path; it must not launch a separate companion/client package.
 
 ## Runtime research candidate
 
@@ -29,4 +35,4 @@ Before adopting or porting it, Nexus should review the current source, all bundl
 
 ## Next engineering milestone
 
-Integrate and test a Bedrock runtime on a physical ARM64 Android device. That work needs to cover split APK extraction, native library loading, app-private data isolation, world import/export and backup, per-instance settings, signature/ownership checks, and clean failure handling. Only after a supported build launches reliably should Nexus enable the instance Launch button and add automated provider downloads.
+Merge the launcher UI and Bedrock runtime into one application ID and one APK first. Then test the full in-app version flow on a physical ARM64 Android device: provider metadata and permitted downloads, split APK extraction, native library loading, app-private data isolation, world import/export and backup, per-instance settings, signer/ownership checks, and clean failure handling. The version Install button should prepare an internal profile rather than invoke Android's app installer. Only enable Play after a supported version launches reliably.
