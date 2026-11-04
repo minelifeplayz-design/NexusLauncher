@@ -12,6 +12,9 @@ example.bdmod
 │   ├── models/
 │   ├── sounds/
 │   └── ui/
+├── native/
+│   └── arm64-v8a/
+│       └── libexample.so
 ├── data/
 │   ├── dimensions/
 │   │   └── ashen_wastes.json
@@ -53,15 +56,37 @@ The Kotlin foundation validates:
 - optional entrypoint path and declared capability IDs;
 - ZIP path traversal, duplicate paths, backslashes/absolute paths, entry count, archive size and expanded size;
 - a maximum 128 MB archive, 256 MB expanded data, 4,096 entries, and 256 KB index;
-- rejects common native executable file extensions in ordinary content packages.
+- rejects executable payloads except for ABI-scoped `native/<abi>/*.so` files that are explicitly mapped in `native.entries` and request `native.code`.
 
 This is validation, not a malware scanner or a sandbox. Mod scripts and assets are untrusted input. Native game extensions need a separate trusted, runtime-specific SDK and installation policy; they must not be smuggled into ordinary `.bdmod` content.
+
+## Native gameplay module package
+
+A precompiled native gameplay module may be included in the same unified root. It must declare `native.code` and map every shared object by ABI:
+
+```json
+{
+  "formatVersion": 1,
+  "id": "example.native-mod",
+  "name": "Example Native Mod",
+  "version": "1.0.0",
+  "capabilities": ["native.code"],
+  "native": {
+    "entries": {
+      "arm64-v8a": "native/arm64-v8a/libexample.so"
+    },
+    "minecraftVersions": ["1.21.*"]
+  }
+}
+```
+
+The Android builder packages only the declared binary. The Bedrock Client asks for explicit consent, selects the device ABI, and translates it to the native module manifest expected by the pinned LeviLaunchroid loader. The module is installed into the selected game profile and is loaded on the next game launch if its version pattern matches. See [BDMod native gameplay modules](BDMOD_NATIVE_RUNTIME.md) for the SDK, security warning and current limits. This is not a sandbox: native code executes inside the game process with that process's privileges.
 
 ## Runtime reality and current status
 
 The single-root package format is a **Nexus-facing design**. Bedrock's existing content loader does not automatically interpret arbitrary `assets/`, `data/`, or `scripts/` files as a universal mod. A compatible runtime adapter and mod SDK must implement each capability and map it into supported game APIs. The launcher must not claim a mod is active merely because it can validate or extract it.
 
-Current code validates and extracts the unified container into a staging directory. It does **not yet** install the mod into the playable runtime, translate content to runtime-specific structures, or activate gameplay features. Those steps require a version-specific adapter and end-to-end tests against the actual runtime.
+The Bedrock Client now installs explicitly declared, ABI-compatible native modules into the selected profile's real native-mod directory. Compatible native modules are loaded by the client's native loader on the next launch. The JavaScript, data-driven content, custom-dimension and renderer declarations are still not translated into live game features; they require additional runtime adapters and end-to-end tests.
 
 
 ## Custom dimensions in a BDMod
@@ -77,6 +102,6 @@ Dimension scripts are untrusted mod content. The package validator only checks t
 
 The Android launcher now includes a **Build** tab. Creators can generate a starter project, import an ordinary folder using Android's folder picker, build a validated `.bdmod`, inspect source-language status and export the artifact. See [BDMod Build Pipeline](BDMOD_BUILD_PIPELINE.md) for the project layout, toolchain adapter contract and implementation status.
 
-The project format is language-neutral and can carry JavaScript, TypeScript, Java, Kotlin, C/C++, C#, Rust, GLSL-style shader source, data definitions and ordinary assets. The current built-in compiler milestone validates and packages these files; it does **not** ship compilers for every language. Languages requiring a compiler are marked as needing a toolchain until a compatible adapter is installed. Native executable files remain blocked from ordinary `.bdmod` packages until Nexus has a trusted, ABI-aware runtime extension loader.
+The project format is language-neutral and can carry JavaScript, TypeScript, Java, Kotlin, C/C++, C#, Rust, GLSL-style shader source, data definitions and ordinary assets. The current built-in compiler milestone validates and packages these files; it does **not** ship compilers for every language. Languages requiring a compiler are marked as needing a toolchain until a compatible adapter is installed. Native executable files remain blocked except for the explicit `native.code` path described above. The current app packages precompiled native artifacts but does not bundle a compiler for them.
 
 A successful package build means the archive passed structural validation. It does not mean the Bedrock runtime can execute every included script, class, native module or shader.
