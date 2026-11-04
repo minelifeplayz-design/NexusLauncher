@@ -223,7 +223,8 @@ void main() {
         val root = projectRoot.canonicalFile
         require(root.isDirectory) { "Choose a project folder." }
         val manifest = validateManifest(File(root, PROJECT_INDEX))
-        val sourceFiles = collectProjectFiles(root)
+        val nativePaths = validateNativeModuleManifest(root, manifest)
+        val sourceFiles = collectProjectFiles(root, nativePaths)
         validateDataJsonFiles(root, sourceFiles)
         validateRenderingEffects(root, sourceFiles)
         require(sourceFiles.isNotEmpty()) { "Project contains no files." }
@@ -357,8 +358,9 @@ void main() {
     fun exportSourceProject(projectRoot: File, outputFile: File): File {
         val root = projectRoot.canonicalFile
         require(root.isDirectory) { "Choose a project folder." }
-        validateManifest(File(root, PROJECT_INDEX))
-        val files = collectProjectFiles(root).toMutableList()
+        val manifest = validateManifest(File(root, PROJECT_INDEX))
+        val nativePaths = validateNativeModuleManifest(root, manifest)
+        val files = collectProjectFiles(root, nativePaths).toMutableList()
         val ignoreFile = File(root, ".bdmodignore")
         if (ignoreFile.isFile) files += ignoreFile
         require(files.size <= MAX_PROJECT_FILES) { "Project contains too many files." }
@@ -432,6 +434,54 @@ void main() {
     }
 
     /**
+     * Native modules are opt-in executable code. Only ABI-scoped libraries explicitly
+     * declared in nexus.json are eligible for packaging; the runtime asks for consent
+     * again before loading them into the Bedrock process.
+     */
+    private fun validateNativeModuleManifest(root: File, manifest: JSONObject): Set<String> {
+        val capabilities = manifest.optJSONArray("capabilities") ?: JSONArray()
+        val nativeCapability = (0 until capabilities.length()).any {
+            capabilities.optString(it) == "native.code"
+        }
+        val native = manifest.optJSONObject("native")
+        if (native == null) {
+            require(!nativeCapability) { "native.code requires a native.entries ABI map." }
+            return emptySet()
+        }
+        require(nativeCapability) { "A native module requires the explicit native.code capability." }
+        val entries = native.optJSONObject("entries")
+            ?: throw IllegalArgumentException("native.entries must map Android ABIs to library paths.")
+        require(entries.length() in 1..4) { "Declare one to four native ABI entries." }
+        val allowedAbis = setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+        val paths = linkedSetOf<String>()
+        val keys = entries.keys()
+        while (keys.hasNext()) {
+            val abi = keys.next()
+            require(abi in allowedAbis) { "Unsupported native ABI: " + abi }
+            val packagePath = normalizePackagePath(entries.getString(abi))
+            require(packagePath.startsWith("native/" + abi + "/") && packagePath.endsWith(".so")) {
+                "Native entry for " + abi + " must be a .so file under native/" + abi + "/."
+            }
+            require(paths.add(packagePath)) { "Native library paths must be unique." }
+            val library = File(root, packagePath).canonicalFile
+            require(library.path.startsWith(root.canonicalPath + File.separator)) { "Native module path escapes the project." }
+            require(library.isFile && library.length() in 1..(64L * 1024L * 1024L)) {
+                "Native library is missing or exceeds 64 MB: " + packagePath
+            }
+        }
+        require(paths.isNotEmpty()) { "No native module entries were declared." }
+        val patterns = native.optJSONArray("minecraftVersions") ?: JSONArray()
+        require(patterns.length() <= 64) { "Too many native Minecraft compatibility patterns." }
+        for (i in 0 until patterns.length()) {
+            val pattern = patterns.getString(i)
+            require(pattern.isNotBlank() && pattern.length <= 64 && pattern.matches(Regex("[0-9xX*._+-]+"))) {
+                "Invalid native Minecraft compatibility pattern."
+            }
+        }
+        return paths
+    }
+
+    /**
      * Validates mod-local rendering effects. This is declarative metadata only:
      * it never activates a global shader pack or claims that the game renderer
      * currently compiles or executes the referenced shader.
@@ -502,7 +552,7 @@ void main() {
         }
     }
 
-    private fun collectProjectFiles(root: File): List<File> {
+    private fun collectProjectFiles(root: File, allowedNativePaths: Set<String> = emptySet()): List<File> {
         val ignoreFile = File(root, ".bdmodignore")
         val ignoreRules = if (ignoreFile.isFile) ignoreFile.readLines(Charsets.UTF_8)
             .map { it.trim().removeSuffix("/") }
@@ -524,9 +574,10 @@ void main() {
                 } else if (child.isFile) {
                     if (relative == ".bdmodignore") return@forEach
                     val extension = child.extension.lowercase(Locale.ROOT)
-                    require(extension !in forbiddenExtensions) {
+                    val isDeclaredNativeLibrary = extension == "so" && relative in allowedNativePaths
+                    require(extension !in forbiddenExtensions || isDeclaredNativeLibrary) {
                         "Project contains blocked executable file: " + child.name +
-                            ". Native binaries require a trusted runtime extension path."
+                            ". A .so is allowed only under native/<abi>/ when nexus.json declares native.code and that exact entry."
                     }
                     result += child
                     require(result.size <= MAX_PROJECT_FILES - 1) { "Project contains too many files." }
