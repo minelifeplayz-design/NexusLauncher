@@ -15,7 +15,7 @@ Nexus is intended to be a **single installed Android app and single APK** that c
 - Runtime-neutral mod event host with capability grants, deterministic event ordering, handler limits and per-mod failure isolation (game events still need wiring in the Bedrock adapter).
 - Unit tests for the mod event host and opt-in shader manifest validation.
 - Single-APK merge pipeline: the manual Android workflow copies the Nexus Compose UI and BedLoader tools into the pinned Bedrock runtime project, changes the installed application ID to `com.nexuslauncher`, and keeps the runtime activity in the same APK. The merge has not yet been build- or device-verified.
-- Install explicitly permissioned, ABI-specific native `.bdmod` modules into a selected game profile; the client native loader loads compatible modules on the next launch.
+- Install explicitly permissioned, ABI-specific native `.bdmod` modules into a selected game profile; the embedded runtime's native loader loads compatible modules on the next launch.
 - Live APKSum version catalogue with version-specific download pages plus a cached catalogue for offline use. Download pages are not direct binary URLs; the user downloads the APK from the provider page and then imports it into Nexus for signature checking.
 
 ## Modding documentation
@@ -29,9 +29,9 @@ Nexus is intended to be a **single installed Android app and single APK** that c
 
 ## Important implementation status
 
-The built-in builder validates and packages projects. It now supports explicitly declared precompiled native modules under `native/<abi>/`, provided the manifest declares the `native.code` capability and the ABI/path map. The Bedrock Client asks the player for consent, installs the native module into the selected profile, and the actual native loader loads compatible modules on the next game launch.
+The built-in builder validates and packages projects. It now supports explicitly declared precompiled native modules under `native/<abi>/`, provided the manifest declares the `native.code` capability and the ABI/path map. The embedded runtime asks the player for consent, installs the native module into the selected profile, and the actual native loader loads compatible modules on the next game launch.
 
-The bundled Android app does not yet include a C/C++/NDK compiler. Developers must build a compatible shared object with the pinned Preloader Android SDK and package it with the Nexus builder. The current client importer supports one primary native module library per BDMod; dependent shared-library staging and in-app native-module management still need work.
+The bundled Android app does not yet include a C/C++/NDK compiler. Developers must build a compatible shared object with the pinned Preloader Android SDK and package it with the Nexus builder. The current runtime importer supports one primary native module library per BDMod; dependent shared-library staging and in-app native-module management still need work.
 
 The BedLoader adapters are under development. Supported Script API events and basic behavior/resource-pack conversion have been added in the integration branch but are not yet verified in a live game session. GLSL effect manifests are not rendered by the Bedrock renderer. These capabilities must not be reported as active merely because their declarations are present.
 
