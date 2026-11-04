@@ -281,8 +281,9 @@ private suspend fun fetchBedrockVersionCatalogue(): List<BedrockVersionEntry> = 
         val href = link.absUrl("href")
         val match = pattern.find(href) ?: continue
         val version = match.groupValues[1]
-        val patch = version.substringAfterLast('.', "").toIntOrNull() ?: 0
-        val preview = patch >= 20
+        // APKSum's main Minecraft history is the release channel. Do not infer
+        // Preview from the last numeric component; retail releases also end in .20 or .28.
+        val preview = false
         result.putIfAbsent(
             version,
             BedrockVersionEntry(
@@ -585,7 +586,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Text("ABOUT THE DOWNLOAD SOURCE", fontSize = 10.sp, color = Red, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text("Best provider: Google Play is the official source for the current Android release. It does not provide a public version-by-version APK archive. For older versions, import an APK from your own licensed installation or another source you are authorized to use. Nexus does not host Minecraft game files.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+            Text("Google Play is the official source for the current Android release, but it does not provide a public version-by-version APK archive. Nexus can download listed archive versions into private storage when the provider exposes a direct APK link. If a provider requires interactive verification or has no direct file link, use the single Import APK option. Nexus does not host Minecraft game files.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
             TextButton(onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_RELEASE_NOTES_URL))) }
             }) { Text("View official Minecraft release notes") }
