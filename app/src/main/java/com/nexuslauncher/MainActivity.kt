@@ -949,7 +949,7 @@ private fun BuilderScreen() {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Create a starter project or import a folder from your file manager.") }
 
-    val importProject = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+    val importProject = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
                 busy = true
@@ -957,13 +957,12 @@ private fun BuilderScreen() {
                 val result = runCatching {
                     withContext(Dispatchers.IO) {
                         val target = File(context.filesDir, "bdmod-projects/import-" + System.currentTimeMillis())
-                        BdModProjectCompiler.importProjectTree(context, uri, target)
+                        BdModProjectCompiler.importProjectZip(context, uri, target)
                         target to BdModProjectCompiler.inspectProject(target)
                     }
                 }
                 result.onSuccess { (root, summary) ->
-                    runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                    sourceProjectUri = uri
+                    sourceProjectUri = null
                     projectRoot = root
                     projectSummary = summary
                     buildReport = null
@@ -1035,47 +1034,18 @@ private fun BuilderScreen() {
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface1).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("PROJECT WORKSPACE", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text("PROJECT ZIP", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text("Select the ZIP containing your BDMod project. Nexus reads the files, validates nexus.json, and prepares the project for compilation.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
             Button(
-                onClick = {
-                    scope.launch {
-                        busy = true
-                        status = "Creating starter project…"
-                        val result = runCatching {
-                            withContext(Dispatchers.IO) {
-                                val parent = File(context.filesDir, "bdmod-projects")
-                                check(parent.isDirectory || parent.mkdirs()) { "Could not create project workspace." }
-                                val root = BdModProjectCompiler.createStarterProject(parent)
-                                root to BdModProjectCompiler.inspectProject(root)
-                            }
-                        }
-                        result.onSuccess { (root, summary) ->
-                            sourceProjectUri = null
-                            projectRoot = root
-                            projectSummary = summary
-                            buildReport = null
-                            status = "Starter project created. Export its editable ZIP to move it into shared storage and edit it with your file manager or code editor."
-                        }.onFailure { error -> status = error.message ?: "Could not create project." }
-                        busy = false
-                    }
-                },
+                onClick = { importProject.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Red)
             ) {
-                Icon(Icons.Default.CreateNewFolder, null); Spacer(Modifier.width(8.dp)); Text("Create starter project")
+                Icon(Icons.Default.FolderOpen, null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (projectRoot == null) "Select Project ZIP" else "Select Another Project ZIP")
             }
-            OutlinedButton(
-                onClick = { importProject.launch(null) },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(8.dp)); Text("Import project folder")
-            }
-            Text(
-                "Import copies the selected folder into Nexus's private workspace. Nexus refreshes from that same folder each time you build, so edits made with your phone's file manager or code editor are included.",
-                color = Muted, fontSize = 11.sp, lineHeight = 16.sp
-            )
         }
 
         projectSummary?.let { summary ->
