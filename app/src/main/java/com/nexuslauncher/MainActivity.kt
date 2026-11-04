@@ -277,7 +277,7 @@ private suspend fun fetchBedrockVersionCatalogue(): List<BedrockVersionEntry> = 
         .get()
     val result = linkedMapOf<String, BedrockVersionEntry>()
     val pattern = Regex("""/download/com\.mojang\.minecraftpe_([0-9][A-Za-z0-9._-]*)_free(?:[?#].*)?$""")
-    for (link in document.select('a[href*="/download/com.mojang.minecraftpe_"]')) {
+    for (link in document.select("a[href*=\"/download/com.mojang.minecraftpe_\"]")) {
         val href = link.absUrl("href")
         val match = pattern.find(href) ?: continue
         val version = match.groupValues[1]
