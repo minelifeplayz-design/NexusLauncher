@@ -194,7 +194,7 @@ internal object ApkSumVersionDownloader {
                 val path = url.path.lowercase(Locale.ROOT)
                 val isProviderHost = host == "apksum.com" || host.endsWith(".apksum.com")
                 val looksLikeFile = path.endsWith(".apk") || path.endsWith(".apks") ||
-                    path.contains("/download-file") || path.contains("/getapk") ||
+                    path.contains("/download") || path.contains("/download-file") || path.contains("/getapk") ||
                     path.contains("/downloadapk") || path.contains("/file/")
                 looksLikeFile && !(isProviderHost && path.startsWith("/download/com.mojang.minecraftpe_"))
             }
