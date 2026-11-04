@@ -49,7 +49,7 @@ internal object ApkSumVersionDownloader {
                 "APKSum did not expose a direct APK link for $version. The provider may require a browser verification step; no file was installed."
             )
 
-        val directory = File(context.cacheDir, "apk-installs")
+        val directory = File(context.filesDir, "apk-installs")
         if (!directory.exists() && !directory.mkdirs()) {
             throw IOException("Could not create Nexus's private APK storage.")
         }
@@ -93,7 +93,7 @@ internal object ApkSumVersionDownloader {
             val contentLength = connection!!.contentLengthLong
             if (contentLength > MAX_APK_BYTES) throw IOException("APK exceeds the 1.5 GB safety limit.")
             if (contentLength > 0L) {
-                val available = StatFs(context.cacheDir.absolutePath).availableBytes
+                val available = StatFs(context.filesDir.absolutePath).availableBytes
                 if (available < contentLength + 64L * 1024L * 1024L) {
                     throw IOException("Not enough free storage to download this version safely.")
                 }
@@ -192,11 +192,11 @@ internal object ApkSumVersionDownloader {
                 val url = runCatching { URL(candidate) }.getOrNull() ?: return@firstOrNull false
                 val host = url.host.lowercase(Locale.ROOT)
                 val path = url.path.lowercase(Locale.ROOT)
-                val providerHost = host == "apksum.com" || host.endsWith(".apksum.com")
-                providerHost && !path.startsWith("/download/com.mojang.minecraftpe_") &&
-                    (path.endsWith(".apk") || path.contains("/download-file") ||
-                        path.contains("/getapk") || path.contains("/downloadapk") ||
-                        path.contains("/file/") || path.contains("/download/"))
+                val isProviderHost = host == "apksum.com" || host.endsWith(".apksum.com")
+                val looksLikeFile = path.endsWith(".apk") || path.endsWith(".apks") ||
+                    path.contains("/download-file") || path.contains("/getapk") ||
+                    path.contains("/downloadapk") || path.contains("/file/")
+                looksLikeFile && !(isProviderHost && path.startsWith("/download/com.mojang.minecraftpe_"))
             }
     }
 
