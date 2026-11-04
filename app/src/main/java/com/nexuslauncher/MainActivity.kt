@@ -439,7 +439,15 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                 importMessage = "Download complete (${downloaded.bytes / (1024 * 1024)} MB). Opening the isolated-profile importer…"
                 importDownloadedApk(entry.version, downloaded.file)
             } catch (error: Exception) {
-                importMessage = "Could not auto-download Minecraft ${entry.version}: ${error.message ?: "provider error"}. Open Version archive, download the APK in your browser, then use the single Import APK option above."
+                val reason = error.message ?: "provider error"
+                importMessage = "Could not auto-download Minecraft ${entry.version}: $reason. If the provider requires browser verification, download it from the page that opens and use the single Import APK option above."
+                if (reason.contains("direct APK link", ignoreCase = true) ||
+                    reason.contains("verification", ignoreCase = true) ||
+                    reason.contains("webpage instead of the APK", ignoreCase = true)) {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(entry.downloadUrl)))
+                    }
+                }
             } finally {
                 downloadingVersion = null
                 downloadProgress = 0
