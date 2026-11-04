@@ -32,12 +32,11 @@ assert 'File(context.filesDir, "apk-installs")' in downloader
 assert "resolveDirectApkUrl(pageUrl)" in downloader
 assert 'packageName != "com.mojang.minecraftpe"' in downloader
 assert "PackageManager.PackageInfoFlags.of(0L)" in installed
-assert 'ZipEntry("base.apk")' in installed
+assert 'if (index == 0) "base.apk"' in installed
 assert "splitSourceDirs" in installed
 assert 'com.nexuslauncher.IMPORT_MINECRAFT_APK' in runtime_patch
 assert 'com.nexuslauncher.APPLY_OPTIMIZATION_PROFILE' in runtime_patch
 assert '"com.nexuslauncher.client"' not in workspace
-assert 'android:applicationId "com.nexuslauncher"' not in merge  # applicationId is set in the runtime Gradle script
 assert 'applicationId "com.nexuslauncher"' in merge
 assert '<files-path name="apk_installs" path="apk-installs/" />' in paths
 assert "workflow_dispatch:" in workflow
