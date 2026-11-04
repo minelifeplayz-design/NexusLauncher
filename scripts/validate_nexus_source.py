@@ -23,7 +23,10 @@ workflow = read(".github/workflows/android.yml")
 
 assert main.count('Text("Import APK")') == 1, "Expected one global Import APK button"
 assert main.count("apkPicker.launch(") == 1, "APK picker must not be repeated on version cards"
-assert 'Text("Install version")' in main, "Version cards must use Install version"
+assert 'Text("DOWNLOAD", fontSize = 11.sp, fontWeight = FontWeight.Bold)' in main, "Version cards must use the compact DOWNLOAD action"
+assert 'BedrockVersionEntry("1.16.221.01"' in main, "Legacy Bedrock versions below 1.17 must be listed"
+assert 'fun importProjectZip(context: Context, zipUri: Uri, destination: File)' in read("app/src/main/java/com/nexuslauncher/BdModProjectCompiler.kt"), "BDMod compiler must accept a project ZIP"
+assert 'private fun ModsScreen(targetVersion: String?, targetMode: String, onBack: () -> Unit)' in main, "Mod Library must provide a Back action"
 assert 'Text("Import to Nexus")' not in main, "Remove per-version import actions"
 assert 'private const val NEXUS_RUNTIME_PACKAGE = "com.nexuslauncher"' in main
 assert "getLaunchIntentForPackage(NEXUS_RUNTIME_PACKAGE)" not in main
