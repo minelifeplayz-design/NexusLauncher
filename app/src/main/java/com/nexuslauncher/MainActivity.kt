@@ -55,6 +55,7 @@ private val Muted = Color(0xFF9B9DA6)
 private const val MINECRAFT_PACKAGE = "com.mojang.minecraftpe"
 private const val NEXUS_RUNTIME_PACKAGE = "com.nexuslauncher.client"
 private const val NEXUS_IMPORT_ACTION = "com.nexuslauncher.client.IMPORT_MINECRAFT_APK"
+private const val NEXUS_BDMOD_IMPORT_ACTION = "com.nexuslauncher.client.IMPORT_BDMOD"
 private const val NEXUS_RUNTIME_MAIN_ACTIVITY = "org.levimc.launcher.ui.activities.MainActivity"
 private const val LEGACY_APK_ARCHIVE_URL = "https://www.apksum.com/app/minecraft/com.mojang.minecraftpe"
 
@@ -491,6 +492,25 @@ private fun ModsScreen(targetVersion: String?, targetMode: String) {
     val bdmodEngine = remember(context) { BdModEngine(File(context.filesDir, "bdmods")) }
     var installedMods by remember { mutableStateOf(bdmodEngine.installedMods().map { it.descriptor.name + " " + it.descriptor.version }) }
     var engineMessage by remember { mutableStateOf("BDMod engine ready") }
+    val installBdModPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                val displayName = getDisplayName(context, uri)
+                require(displayName.endsWith(".bdmod", ignoreCase = true)) {
+                    "Choose a Nexus .bdmod package."
+                }
+                val intent = Intent(NEXUS_BDMOD_IMPORT_ACTION).apply {
+                    setClassName(NEXUS_RUNTIME_PACKAGE, NEXUS_RUNTIME_MAIN_ACTIVITY)
+                    setDataAndType(uri, "application/octet-stream")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(intent)
+                engineMessage = "Sent $displayName to the Bedrock Client. Select the target Minecraft profile there and approve the native-code permission. The installed native module loads at the next game launch."
+            }.onFailure { error ->
+                engineMessage = "Could not open the Bedrock Client mod installer: ${error.message ?: "unknown error"}"
+            }
+        }
+    }
     val importBdModPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -580,12 +600,22 @@ private fun ModsScreen(targetVersion: String?, targetMode: String) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("BDMOD ENGINE", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(if (installedMods.isEmpty()) "No installed BDMods" else installedMods.joinToString(", "), color = Color.White, fontSize = 12.sp, maxLines = 2)
+                    Text(if (installedMods.isEmpty()) "No local inspection installs" else installedMods.joinToString(", "), color = Color.White, fontSize = 12.sp, maxLines = 2)
                 }
                 Button(onClick = { importBdModPicker.launch(arrayOf("*/*")) }) {
-                    Text("Import .bdmod")
+                    Text("Inspect locally")
                 }
             }
+            OutlinedButton(
+                onClick = { installBdModPicker.launch(arrayOf("application/octet-stream", "*/*")) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Extension, null); Spacer(Modifier.width(7.dp)); Text("Install native gameplay module in Bedrock Client")
+            }
+            Text(
+                "Live gameplay loading currently requires a compiled native module for the device ABI and Minecraft version. The client asks for permission before loading native code. Script-only, data-only and shader declarations are not yet live gameplay features.",
+                color = Muted, fontSize = 10.sp, lineHeight = 14.sp
+            )
             Text(engineMessage, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
         }
         key(source) {
