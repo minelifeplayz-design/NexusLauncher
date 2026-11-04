@@ -111,7 +111,65 @@ class BdModProjectCompilerTest {
             BdModProjectCompiler.build(project, File(temporaryFolder.root, "build/unsafe.bdmod"))
         }.exceptionOrNull()
         assertTrue(failure is IllegalArgumentException)
-        assertTrue(failure?.message?.contains("Native binaries") == true)
+        assertTrue(failure?.message?.contains("native/<abi>") == true)
+    }
+
+    @Test
+    fun explicitlyDeclaredAbiNativeModuleCanBePackaged() {
+        val workspace = temporaryFolder.newFolder("workspace")
+        val project = BdModProjectCompiler.createStarterProject(workspace)
+        File(project, "nexus.json").writeText(
+            """{
+                "formatVersion": 1,
+                "id": "example.native-mod",
+                "name": "Native Mod",
+                "version": "1.0.0",
+                "capabilities": ["native.code"],
+                "native": {
+                    "entries": {
+                        "arm64-v8a": "native/arm64-v8a/libnative_mod.so"
+                    },
+                    "minecraftVersions": ["1.21.*"]
+                }
+            }"""
+        )
+        File(project, "native/arm64-v8a/libnative_mod.so").apply {
+            parentFile.mkdirs()
+            writeBytes(byteArrayOf(0x7f, 0x45, 0x4c, 0x46, 0x01, 0x02))
+        }
+
+        val summary = BdModProjectCompiler.inspectProject(project)
+        assertTrue(summary.fileCount >= 6)
+        val output = File(temporaryFolder.root, "build/native-mod.bdmod")
+        val report = BdModProjectCompiler.build(project, output)
+        assertTrue(report.artifact.isFile)
+        assertEquals("example.native-mod", BdModPackage.inspect(output).id)
+        ZipFile(output).use { zip ->
+            assertTrue(zip.getEntry("native/arm64-v8a/libnative_mod.so") != null)
+        }
+    }
+
+    @Test
+    fun nativeBinaryRequiresExplicitCapabilityAndAbiDeclaration() {
+        val workspace = temporaryFolder.newFolder("workspace")
+        val project = BdModProjectCompiler.createStarterProject(workspace)
+        File(project, "nexus.json").writeText(
+            """{
+                "formatVersion": 1,
+                "id": "example.unsafe-native",
+                "name": "Unsafe Native",
+                "version": "1.0.0"
+            }"""
+        )
+        File(project, "native/arm64-v8a/libunsafe.so").apply {
+            parentFile.mkdirs()
+            writeBytes(byteArrayOf(1, 2, 3))
+        }
+
+        val failure = runCatching { BdModProjectCompiler.build(project, File(temporaryFolder.root, "build/unsafe.bdmod")) }
+            .exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message?.contains("native/<abi>") == true)
     }
 
     @Test
