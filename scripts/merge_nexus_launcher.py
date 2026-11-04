@@ -85,6 +85,7 @@ def merge_sources(nexus: Path, runtime: Path) -> None:
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
     implementation 'androidx.documentfile:documentfile:1.0.1'
     implementation 'org.mozilla:rhino:1.7.15'
+    implementation 'org.jsoup:jsoup:1.18.3'
 """
     if "Nexus Launcher UI and BedLoader tooling" not in gradle:
         gradle = gradle.replace("dependencies {", "dependencies {\n" + compose_deps, 1)
