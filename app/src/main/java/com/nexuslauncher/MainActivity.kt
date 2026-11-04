@@ -443,7 +443,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                         shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Surface2)
                     ) {
-                        Icon(Icons.Default.Shop, null); Spacer(Modifier.width(5.dp)); Text("Official store")
+                        Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(5.dp)); Text("Official store")
                     }
                     OutlinedButton(
                         onClick = {
