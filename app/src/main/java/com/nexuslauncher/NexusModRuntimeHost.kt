@@ -132,10 +132,11 @@ class NexusModRuntimeHost(
         }
         var delivered = 0
         snapshot.forEach { entry ->
+            if (status(entry.modId)?.lifecycle != NexusModLifecycle.ACTIVE) return@forEach
             try {
                 entry.handler.handle(event)
                 delivered++
-            } catch (failure: Throwable) {
+            } catch (failure: Exception) {
                 disable(entry.modId, failure.message ?: failure::class.java.simpleName)
             }
         }
