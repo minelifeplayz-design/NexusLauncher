@@ -947,13 +947,13 @@ private fun BuilderScreen() {
     var pendingExport by remember { mutableStateOf<File?>(null) }
     var pendingSourceExport by remember { mutableStateOf<File?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Create a starter project or import a folder from your file manager.") }
+    var status by remember { mutableStateOf("Select a project ZIP to begin compiling.") }
 
     val importProject = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
                 busy = true
-                status = "Importing project folder…"
+                status = "Reading project ZIP…"
                 val result = runCatching {
                     withContext(Dispatchers.IO) {
                         val target = File(context.filesDir, "bdmod-projects/import-" + System.currentTimeMillis())
@@ -1027,7 +1027,7 @@ private fun BuilderScreen() {
         Header("Create mods anywhere")
         Title("Mod Builder")
         Text(
-            "Build a unified .bdmod directly on your phone. Projects are ordinary folders: export a starter source ZIP or import an existing folder, edit with any file manager or code editor, then build here.",
+            "Build a unified .bdmod directly on your phone. Select one project ZIP; Nexus reads and validates its contents, then compiles the project into a .bdmod output.",
             color = Muted, fontSize = 13.sp, lineHeight = 19.sp
         )
         Column(
