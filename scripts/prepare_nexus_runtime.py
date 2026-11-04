@@ -477,6 +477,38 @@ object NexusBdModImporter {
                         require(copied > 0L) { "Native module is empty." }
                     }
                 }
+                // Retain ordinary mod-owned resources/config/data next to the native
+                // module. They stay passive files unless the native module reads them.
+                val copyPrefixes = listOf("assets/", "config/", "data/", "scripts/", "hooks/", "rendering/")
+                entries.filter { !it.isDirectory }.forEach { entry ->
+                    val packagePath = normalize(entry.name)
+                    if (copyPrefixes.any { packagePath.startsWith(it) }) {
+                        val target = File(staging, packagePath).canonicalFile
+                        require(target.path.startsWith(staging.canonicalPath + File.separator)) {
+                            "BDMod resource path escapes the staging folder."
+                        }
+                        target.parentFile?.let { parent ->
+                            check(parent.isDirectory || parent.mkdirs()) {
+                                "Could not create native module resource directory."
+                            }
+                        }
+                        zip.getInputStream(entry).use { source ->
+                            target.outputStream().buffered().use { output ->
+                                val buffer = ByteArray(64 * 1024)
+                                var copied = 0L
+                                while (true) {
+                                    val count = source.read(buffer)
+                                    if (count < 0) break
+                                    copied += count
+                                    require(copied <= MAX_EXPANDED_BYTES) {
+                                        "BDMod resource exceeds the expanded-size limit."
+                                    }
+                                    output.write(buffer, 0, count)
+                                }
+                            }
+                        }
+                    }
+                }
                 val runtimeManifest = JSONObject()
                     .put("type", "preload-native")
                     .put("name", name)
