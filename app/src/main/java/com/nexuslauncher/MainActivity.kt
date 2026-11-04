@@ -379,7 +379,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
     var downloadProgress by remember { mutableIntStateOf(0) }
 
     fun importDownloadedApk(version: String, apk: File) {
-        val uri = FileProvider.getUriForFile(context, "\${context.packageName}.fileprovider", apk)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
         val intent = Intent(NEXUS_IMPORT_ACTION).apply {
             setClassName(context.packageName, NEXUS_RUNTIME_MAIN_ACTIVITY)
             setDataAndType(uri, "application/vnd.android.package-archive")
@@ -395,7 +395,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
         scope.launch {
             downloadingVersion = entry.version
             downloadProgress = 0
-            importMessage = "Preparing Minecraft \${entry.version}…"
+            importMessage = "Preparing Minecraft ${entry.version}…"
             try {
                 val downloaded = ApkSumVersionDownloader.download(
                     context = context,
@@ -405,10 +405,10 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                         Handler(Looper.getMainLooper()).post { downloadProgress = progress }
                     }
                 )
-                importMessage = "Download complete (\${downloaded.bytes / (1024 * 1024)} MB). Opening the isolated-profile importer…"
+                importMessage = "Download complete (${downloaded.bytes / (1024 * 1024)} MB). Opening the isolated-profile importer…"
                 importDownloadedApk(entry.version, downloaded.file)
             } catch (error: Exception) {
-                importMessage = "Could not auto-download Minecraft \${entry.version}: \${error.message ?: "provider error"}. You can still use the single Import APK option above."
+                importMessage = "Could not auto-download Minecraft ${entry.version}: ${error.message ?: "provider error"}. You can still use the single Import APK option above."
             } finally {
                 downloadingVersion = null
                 downloadProgress = 0
