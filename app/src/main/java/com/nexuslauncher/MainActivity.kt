@@ -663,6 +663,37 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
 
 @Composable
 private fun ModsScreen(targetVersion: String?, targetMode: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val bdmodEngine = remember(context) { BdModEngine(File(context.filesDir, "bdmods")) }
+    var installedMods by remember { mutableStateOf(bdmodEngine.installedMods().map { it.descriptor.name + " " + it.descriptor.version }) }
+    var engineMessage by remember { mutableStateOf("BDMod engine ready") }
+    val importBdModPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val outcome = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val temp = File.createTempFile("nexus-import-", ".bdmod", context.cacheDir)
+                        try {
+                            val input = context.contentResolver.openInputStream(uri)
+                                ?: throw IllegalArgumentException("Cannot read selected file.")
+                            input.use { stream -> temp.outputStream().buffered().use { output -> stream.copyTo(output) } }
+                            bdmodEngine.install(temp)
+                        } finally {
+                            temp.delete()
+                        }
+                    }
+                }
+                outcome.onSuccess { mod ->
+                    installedMods = bdmodEngine.installedMods().map { it.descriptor.name + " " + it.descriptor.version }
+                    engineMessage = "Loaded " + mod.descriptor.id + ": " + mod.loadedScripts.size + " script(s), " +
+                        mod.content.all().size + " content definition(s), " + mod.dimensions.size + " dimension(s)."
+                }.onFailure { error ->
+                    engineMessage = "Import failed: " + (error.message ?: "invalid BDMod")
+                }
+            }
+        }
+    }
     var source by remember(targetVersion, targetMode) { mutableStateOf(if (targetVersion != null && targetMode == "traditional") "CurseForge" else "Nexus Website") }
     val pageUrl = if (source == "CurseForge") {
         "https://www.curseforge.com/minecraft-bedrock"
@@ -717,6 +748,22 @@ private fun ModsScreen(targetVersion: String?, targetMode: String) {
                 Text("INSTALL TARGET · MINECRAFT $targetVersion", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text("The version workspace keeps traditional add-ons and Bed Loader packages in separate folders. Import downloaded files from that version's settings screen.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(12.dp)).background(Surface1).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("BDMOD ENGINE", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(if (installedMods.isEmpty()) "No installed BDMods" else installedMods.joinToString(", "), color = Color.White, fontSize = 12.sp, maxLines = 2)
+                }
+                Button(onClick = { importBdModPicker.launch(arrayOf("*/*")) }) {
+                    Text("Import .bdmod")
+                }
+            }
+            Text(engineMessage, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
         }
         key(source) {
             AndroidView(
