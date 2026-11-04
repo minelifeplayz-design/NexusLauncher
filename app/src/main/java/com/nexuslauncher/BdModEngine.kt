@@ -73,7 +73,12 @@ class BdModEngine(
             staging.deleteRecursively()
             throw failure
         }
-        loadInstalled(descriptor, finalDirectory)
+        try {
+            loadInstalled(descriptor, finalDirectory)
+        } catch (failure: Exception) {
+            finalDirectory.deleteRecursively()
+            throw failure
+        }
     }
 
     /** Load a previously validated install folder; script and content registrations are per-mod. */
@@ -233,7 +238,7 @@ private object BdModScriptRuntime {
         require(source.toByteArray(Charsets.UTF_8).size <= BdModEngine.MAX_SCRIPT_BYTES) { "Script exceeds 512 KB." }
         factory.resetBudget()
         factory.call { cx ->
-            val scope = cx.initSafeStandardObjects(null, true)
+            val scope = cx.initSafeStandardObjects()
             val api = cx.newObject(scope)
             ScriptableObject.putProperty(scope, "api", api)
 
