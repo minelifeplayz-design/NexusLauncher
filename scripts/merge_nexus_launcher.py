@@ -36,7 +36,7 @@ def merge_sources(nexus: Path, runtime: Path) -> None:
     if 'name="nexus_apk_installs"' not in paths_text:
         paths_text = paths_text.replace(
             "</paths>",
-            '    <cache-path name="nexus_apk_installs" path="apk-installs/" />\n</paths>',
+            '    <files-path name="nexus_apk_installs" path="apk-installs/" />\n</paths>',
         )
         paths.write_text(paths_text, encoding="utf-8")
 
