@@ -65,6 +65,9 @@ object BdModPackage {
                         normalized.startsWith("native/") &&
                         normalized.split('/').size >= 3
                     if (isNativeLibrary) {
+                        require(entry.size == -1L || entry.size in 1L..(64L * 1024L * 1024L)) {
+                            "A native library must be between 1 byte and 64 MB."
+                        }
                         nativeBinaryPaths += normalized
                     } else {
                         require(!lower.endsWith(".apk") && !lower.endsWith(".dex") &&
