@@ -10,6 +10,8 @@ Nexus is a mobile-first Android launcher and modding workspace for a future exte
 - Inspect package identity, detected source languages, missing toolchains, build warnings and SHA-256; export the artifact with Android's document picker.
 - Validate data JSON and opt-in mod-local rendering-effect manifests.
 - Dimension SDK schemas, advancement/survival separation and explicit runtime capability declarations.
+- First-version BDMod runtime engine: validated private installation, data metadata registration, versioned hook manifest validation, and sandboxed JavaScript entrypoint execution.
+- Runtime engine tests for script events, Java interop denial, content metadata, dimensions and hook declarations.
 - Runtime-neutral mod event host with capability grants, deterministic event ordering, handler limits and per-mod failure isolation (game events still need wiring in the Bedrock adapter).
 - Unit tests for the mod event host and opt-in shader manifest validation.
 - GitHub Actions builds the launcher shell and the separate LeviLaunchroid-based client APK.
@@ -17,6 +19,7 @@ Nexus is a mobile-first Android launcher and modding workspace for a future exte
 ## Modding documentation
 
 - [BDMod format](docs/BDMOD_FORMAT.md)
+- [BDMod runtime engine](docs/BDMOD_RUNTIME_ENGINE.md)
 - [Mobile BDMod build pipeline and language toolchain architecture](docs/BDMOD_BUILD_PIPELINE.md)
 - [Dimension SDK](docs/DIMENSION_SDK.md)
 - [Dimension Studio roadmap](docs/DIMENSION_STUDIO_ROADMAP.md)
@@ -27,7 +30,7 @@ A successful `.bdmod` build currently validates and packages project files. It d
 
 JavaScript, GLSL and data files can be packaged as source. TypeScript, Java, Kotlin, C/C++, C# and Rust are recognized, but need compatible compiler adapters. The toolchain adapter contract is present; the launcher does not yet bundle every compiler. The runtime event host is a usable Kotlin integration seam, but it is not yet connected to live Minecraft events or a sandboxed JavaScript engine. Native binaries are blocked from ordinary packages until a trusted, ABI-aware extension loader exists.
 
-Mod-local shader effect manifests are validated and kept opt-in. This does not enable a global shader pack or claim the current renderer compiles or applies the shader. Actual gameplay behavior requires a runtime adapter with the matching implemented capability.
+Mod-local shader effect manifests are validated and kept opt-in. This does not enable a global shader pack or claim the current renderer compiles or applies the shader. Actual gameplay behavior still requires a bridge to the live Bedrock client runtime with the matching implemented capability. The current engine does not yet inject native mixins or activate custom dimensions, native content, or shaders in-game.
 
 The companion launcher and the separate Bedrock client runtime are distinct components. The CI workflow builds them separately. Treat a workflow run as successful only after checking the matching commit and both job results.
 
