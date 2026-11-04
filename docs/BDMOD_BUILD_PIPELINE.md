@@ -43,13 +43,13 @@ Folders are optional. Only files present in the project are packaged. `.bdmodign
 
 1. Create a starter project or import an existing project folder.
 2. Nexus copies imported files to its private workspace; the original folder is not modified.
-3. The builder validates `nexus.json`, entrypoint existence, paths, symbolic links, file counts, expanded size, and forbidden executable payloads.
+3. The builder validates `nexus.json`, entrypoint existence, paths, symbolic links, file counts, expanded size, and executable payloads. The only executable exception is a `.so` file explicitly mapped beneath `native/<abi>/` with the `native.code` capability.
 4. It groups files by source language and invokes any registered, available language toolchain adapters.
 5. It writes a reproducible ZIP-based `.bdmod` archive, adds `META-INF/nexus-build.json`, and validates the finished archive with `BdModPackage.inspect()`.
 6. The build report displays package identity, file count, size, SHA-256, language disposition and any missing-toolchain warnings.
 7. The user exports the resulting `.bdmod` through Android's document picker, or exports an editable project ZIP to continue editing the source with ordinary file-manager/editor apps.
 
-Current limits match the package validator: maximum 128 MB compressed archive, 256 MB expanded contents and 4,096 entries. Native executable payloads such as APK, DEX, SO, DLL, dylib and EXE files are blocked by the ordinary content package path.
+Current limits match the package validator: maximum 128 MB compressed archive, 256 MB expanded contents and 4,096 entries. APK, DEX, DLL, dylib and EXE files are blocked. A precompiled `.so` can be packaged only through the explicit ABI-scoped `native.code` path; it is installed by the Bedrock Client's native loader after a separate permission prompt. See [BDMod native gameplay modules](BDMOD_NATIVE_RUNTIME.md).
 
 ## Language model
 
@@ -63,7 +63,7 @@ The package format is language-neutral. The builder recognizes these source fami
 | TypeScript | Source detected and bundled with warning | TypeScript compiler adapter |
 | Java | Source detected and bundled with warning | Java compiler/runtime adapter |
 | Kotlin | Source detected and bundled with warning | Kotlin compiler/runtime adapter |
-| C / C++ | Source detected and bundled with warning | ABI-aware native toolchain and trusted loader |
+| C / C++ | Source detected and bundled with warning; declared precompiled ABI `.so` artifacts can be packaged | A native toolchain is still needed to compile source; runtime loader accepts compatible precompiled modules |
 | C# | Source detected and bundled with warning | Compatible .NET compiler/runtime adapter |
 | Rust | Source detected and bundled with warning | Target-aware Rust toolchain and trusted loader |
 | Other files | Bundled unchanged | Depends on the consuming runtime |
@@ -78,7 +78,7 @@ The package format is language-neutral. The builder recognizes these source fami
 - It reports whether the toolchain is available on the current device.
 - It receives the private project root, the source files for its language and a private output directory.
 - It must write only within that output directory and return relative package paths.
-- The builder verifies each output path and rejects native executable output until a trusted runtime loader exists.
+- The builder verifies each output path. Precompiled native libraries supplied in the project must be separately declared in `native.entries`; executable compilation remains gated on a native toolchain and runtime compatibility.
 - Toolchain compilation status is recorded in the build metadata and report.
 
 This makes language support extensible without pretending that a C++ compiler, JVM, Kotlin compiler or .NET runtime can be conjured from a source file. Toolchain packs must be versioned, signed or otherwise authenticated, target-aware, and installed with explicit permissions before being enabled.
@@ -88,7 +88,7 @@ This makes language support extensible without pretending that a C++ compiler, J
 1. **Portable script runtime:** first version implemented with embedded Rhino, Java class access disabled, bounded script size/instruction execution, `api.log` and `api.on`. Continue hardening and connect real game events through the Bedrock adapter.
 2. **JVM target:** add a Java/Kotlin toolchain distribution and decide whether mods run on a JVM-compatible runtime or are transformed into a supported Android runtime format.
 3. **TypeScript:** ship a TypeScript compiler adapter that emits JavaScript compatible with the selected script engine.
-4. **Native C/C++:** provide NDK/Clang toolchain packs for supported Android ABIs, then add a trusted native-extension manifest, ABI checks, signatures, permission declarations and loader isolation.
+4. **Native C/C++:** provide an on-device NDK/Clang toolchain pack for supported Android ABIs, reproducible SDK linkage and signing/provenance metadata. The native runtime loader now accepts explicitly declared precompiled modules with user consent.
 5. **C# and Rust:** add compatible compiler/runtime packs and explicit platform capability checks.
 6. **Shader compiler:** add renderer-specific GLSL validation/compilation or translation, with backend detection and local effect scopes so a mod shader does not require a global shader pack.
 7. **Reproducible builds:** lock toolchain versions, dependency hashes, target ABIs, compiler flags and generated-artifact metadata.
@@ -99,7 +99,7 @@ A compiled artifact is only usable when the matching runtime adapter implements 
 
 - Ordinary `.bdmod` packages are data/source containers, not arbitrary native-code launchers.
 - Toolchain adapters use private workspaces with validated relative output paths.
-- Native binaries are rejected from the ordinary package until the trusted extension route exists.
+- Native code is accepted only under the ABI-scoped `native.code` permission and must be approved in the Bedrock Client.
 - Mod permissions and runtime capabilities are independent of compiler availability.
 - A mod's requested capabilities must be reviewed and enforced by the runtime.
 - Build success means the package passed structural validation; it is not a malware scan or a guarantee of gameplay compatibility.
@@ -115,7 +115,7 @@ Implemented in the launcher branch:
 - Build one `.bdmod` archive from an ordinary directory.
 - Manifest, entrypoint, data-JSON and package validation.
 - File/path/symlink/count/size checks and ignore rules.
-- Native executable payload rejection and reserved build-metadata protection.
+- ABI-scoped precompiled native module validation and package inclusion, with explicit `native.code` capability and per-profile client installation.
 - Language detection for JavaScript, TypeScript, Java, Kotlin, C/C++, C#, GLSL, Rust, common data formats and other assets.
 - Optional language toolchain adapter interface.
 - Build metadata, SHA-256 and export through Android's document picker.
@@ -125,7 +125,7 @@ Not yet implemented:
 
 - Bundled JavaScript/TypeScript, Java, Kotlin, C/C++, C# or Rust compiler toolchains.
 - Execution of TypeScript, Java, Kotlin, C/C++, C# and Rust in the Bedrock runtime.
-- Trusted native extension installation/loading.
+- On-device NDK/Clang toolchain installation, compiler output signing/provenance, multiple native dependency loading and a mod uninstall/update UI.
 - Live shader compilation and in-game per-effect rendering.
 - Automatic activation of Nexus-defined items, blocks, entities, dimensions, native mixins and shaders in the playable Bedrock runtime.
 
