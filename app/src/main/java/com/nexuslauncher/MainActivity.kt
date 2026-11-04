@@ -125,7 +125,7 @@ private fun NexusApp() {
                     modTargetMode = mode
                     tab = Tab.Mods
                 })
-                Tab.Mods -> ModsScreen(targetVersion = modTargetVersion, targetMode = modTargetMode)
+                Tab.Mods -> ModsScreen(targetVersion = modTargetVersion, targetMode = modTargetMode, onBack = { tab = Tab.Home })
                 Tab.Builder -> BuilderScreen()
                 Tab.Settings -> SettingsScreen()
             }
@@ -721,12 +721,14 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
 }
 
 @Composable
-private fun ModsScreen(targetVersion: String?, targetMode: String) {
+private fun ModsScreen(targetVersion: String?, targetMode: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val bdmodEngine = remember(context) { BdModEngine(File(context.filesDir, "bdmods")) }
     var installedMods by remember { mutableStateOf(bdmodEngine.installedMods().map { it.descriptor.name + " " + it.descriptor.version }) }
     var engineMessage by remember { mutableStateOf("BDMod engine ready") }
+    var showEngineTools by remember { mutableStateOf(false) }
+    var activeWebView by remember { mutableStateOf<WebView?>(null) }
     val installBdModPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
@@ -784,11 +786,17 @@ private fun ModsScreen(targetVersion: String?, targetMode: String) {
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(onClick = {
+                val webView = activeWebView
+                if (webView?.canGoBack() == true) webView.goBack() else onBack()
+            }) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
             Column(Modifier.weight(1f)) {
                 Text("MOD LIBRARY", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                 Text("Choose a source", fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
-            Icon(Icons.Default.Extension, null, tint = Muted)
+            IconButton(onClick = { showEngineTools = !showEngineTools }) {
+                Icon(Icons.Default.Extension, contentDescription = "BDMod tools", tint = Muted)
+            }
         }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
@@ -827,37 +835,40 @@ private fun ModsScreen(targetVersion: String?, targetMode: String) {
                 Text("The version workspace keeps traditional add-ons and Bed Loader packages in separate folders. Import downloaded files from that version's settings screen.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(12.dp)).background(Surface1).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("BDMOD ENGINE", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(if (installedMods.isEmpty()) "No local inspection installs" else installedMods.joinToString(", "), color = Color.White, fontSize = 12.sp, maxLines = 2)
-                }
-                Button(onClick = { importBdModPicker.launch(arrayOf("*/*")) }) {
-                    Text("Inspect locally")
-                }
-            }
-            OutlinedButton(
-                onClick = { installBdModPicker.launch(arrayOf("application/octet-stream", "*/*")) },
-                modifier = Modifier.fillMaxWidth()
+        if (showEngineTools) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(Surface1).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(Icons.Default.Extension, null); Spacer(Modifier.width(7.dp)); Text("Install native gameplay module in Bedrock runtime")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("BDMOD ENGINE", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(if (installedMods.isEmpty()) "No local inspection installs" else installedMods.joinToString(", "), color = Color.White, fontSize = 12.sp, maxLines = 2)
+                    }
+                    Button(onClick = { importBdModPicker.launch(arrayOf("*/*")) }) {
+                        Text("Inspect locally")
+                    }
+                }
+                OutlinedButton(
+                    onClick = { installBdModPicker.launch(arrayOf("application/octet-stream", "*/*")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Extension, null); Spacer(Modifier.width(7.dp)); Text("Install native gameplay module in Bedrock runtime")
+                }
+                Text(
+                    "Live gameplay loading currently requires a compiled native module for the device ABI and Minecraft version. The client asks for permission before loading native code. Script-only, data-only and shader declarations are not yet live gameplay features.",
+                    color = Muted, fontSize = 10.sp, lineHeight = 14.sp
+                )
+                Text(engineMessage, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
             }
-            Text(
-                "Live gameplay loading currently requires a compiled native module for the device ABI and Minecraft version. The client asks for permission before loading native code. Script-only, data-only and shader declarations are not yet live gameplay features.",
-                color = Muted, fontSize = 10.sp, lineHeight = 14.sp
-            )
-            Text(engineMessage, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
-        }
+            }
         key(source) {
             AndroidView(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 factory = { viewContext ->
                     WebView(viewContext).apply {
+                        activeWebView = this
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.allowFileAccess = false
