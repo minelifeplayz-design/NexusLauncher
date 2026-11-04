@@ -43,7 +43,7 @@ internal object ApkSumVersionDownloader {
         pageUrl: String,
         onProgress: (Int) -> Unit
     ): DownloadedApk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        requireAllowedProviderPage(pageUrl)
+        requireAllowedProviderPage(pageUrl, version)
         val directUrl = resolveDirectApkUrl(pageUrl)
             ?: throw IOException(
                 "APKSum did not expose a direct APK link for $version. The provider may require a browser verification step; no file was installed."
@@ -148,15 +148,15 @@ internal object ApkSumVersionDownloader {
         }
     }
 
-    private fun requireAllowedProviderPage(pageUrl: String) {
+    private fun requireAllowedProviderPage(pageUrl: String, version: String) {
         val url = URL(pageUrl)
         require(url.protocol.equals("https", ignoreCase = true)) { "Only HTTPS provider pages are supported." }
         val host = url.host.lowercase(Locale.ROOT)
-        require(host == "apksum.com" || host == "www.apksum.com" || host == "m.apksum.com") {
+        require(host == "apksum.com" || host.endsWith(".apksum.com")) {
             "This version entry is not from the configured APKSum provider."
         }
-        require(url.path.startsWith("/download/com.mojang.minecraftpe_")) {
-            "The provider page is not a version-specific Minecraft download."
+        require(url.path == "/download/com.mojang.minecraftpe_${version}_free") {
+            "The provider page does not match the selected Minecraft version."
         }
     }
 
