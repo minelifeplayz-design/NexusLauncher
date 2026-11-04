@@ -28,7 +28,7 @@ data class NexusRuntimeEvent(
     }
 }
 
-data class NexusRuntimeCapability(
+data class NexusRuntimeCapabilitySpec(
     val id: String,
     val description: String
 ) {
@@ -54,7 +54,7 @@ fun interface NexusRuntimeEventHandler {
  * and one failing handler disables only its own mod's subscriptions.
  */
 class NexusModRuntimeHost(
-    implementedCapabilities: Collection<NexusRuntimeCapability>,
+    implementedCapabilities: Collection<NexusRuntimeCapabilitySpec>,
     private val maxHandlersPerMod: Int = 128,
     private val maxTotalHandlers: Int = 2048
 ) {
@@ -158,5 +158,5 @@ class NexusModRuntimeHost(
         mods.map { (id, record) -> NexusModRuntimeStatus(id, record.lifecycle, record.granted.toSet(), record.failure) }
     }
 
-    fun implementedCapabilities(): List<NexusRuntimeCapability> = capabilities.values.sortedBy { it.id }
+    fun implementedCapabilities(): List<NexusRuntimeCapabilitySpec> = capabilities.values.sortedBy { it.id }
 }
