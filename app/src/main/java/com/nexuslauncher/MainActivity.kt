@@ -418,7 +418,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
     Page {
         Header("Minecraft Pocket Edition")
         Title("Version manager")
-        Text("Use the Nexus Bedrock Client for imported versions, isolated game data and native mod loading. The companion app keeps Nexus community and version-source shortcuts.", color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
+        Text("Use Nexus for version sources, isolated game profiles, BedLoader mods, and launching the embedded Bedrock runtime.", color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
         OutlinedButton(
             onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LEGACY_APK_ARCHIVE_URL))) }
@@ -478,7 +478,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                     )
                 }
             }
-            Text("Curated version index, not a complete build database. Exact APK availability and Android compatibility must be checked for each release.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("Live version links are loaded from APKSum when online. Open a version page, download its APK, then use Import to Nexus. Availability, signatures, architecture, and runtime compatibility vary by build.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
 
         entries.forEach { entry ->
@@ -512,7 +512,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(11.dp)
                     ) {
-                        Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(5.dp)); Text("Import to Client")
+                        Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(5.dp)); Text("Import to Nexus")
                     }
                 }
                 Text(
