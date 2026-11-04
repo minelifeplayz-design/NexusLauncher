@@ -103,11 +103,12 @@ object BdModProjectCompiler {
         writeText(
             File(project, "scripts/main.js"),
             """// Nexus BDMod starter script.
-// Bundled as source. A compatible runtime script adapter is required before execution.
+// Runs inside the Nexus sandbox. Events are published by a compatible game adapter.
 
-export function onNexusModLoaded(api) {
-    api.log("My First Nexus Mod loaded");
-}
+api.log("My First Nexus Mod loaded");
+api.on("player.join", function (payloadJson) {
+    api.log("Player joined: " + payloadJson);
+});
 """
         )
         writeText(File(project, "data/README.md"), "# Data definitions\n\nPlace data-driven content definitions here.\n")
