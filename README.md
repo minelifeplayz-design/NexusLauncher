@@ -10,6 +10,8 @@ Nexus is a mobile-first Android launcher and modding workspace for a future exte
 - Inspect package identity, detected source languages, missing toolchains, build warnings and SHA-256; export the artifact with Android's document picker.
 - Validate data JSON and opt-in mod-local rendering-effect manifests.
 - Dimension SDK schemas, advancement/survival separation and explicit runtime capability declarations.
+- Runtime-neutral mod event host with capability grants, deterministic event ordering, handler limits and per-mod failure isolation (game events still need wiring in the Bedrock adapter).
+- Unit tests for the mod event host and opt-in shader manifest validation.
 - GitHub Actions builds the launcher shell and the separate LeviLaunchroid-based client APK.
 
 ## Modding documentation
@@ -23,7 +25,7 @@ Nexus is a mobile-first Android launcher and modding workspace for a future exte
 
 A successful `.bdmod` build currently validates and packages project files. It does **not** mean every language has a compiler bundled or that every included script, native extension, dimension feature or shader executes in-game.
 
-JavaScript, GLSL and data files can be packaged as source. TypeScript, Java, Kotlin, C/C++, C# and Rust are recognized, but need compatible compiler adapters. The toolchain adapter contract is present; the launcher does not yet bundle every compiler. Native binaries are blocked from ordinary packages until a trusted, ABI-aware extension loader exists.
+JavaScript, GLSL and data files can be packaged as source. TypeScript, Java, Kotlin, C/C++, C# and Rust are recognized, but need compatible compiler adapters. The toolchain adapter contract is present; the launcher does not yet bundle every compiler. The runtime event host is a usable Kotlin integration seam, but it is not yet connected to live Minecraft events or a sandboxed JavaScript engine. Native binaries are blocked from ordinary packages until a trusted, ABI-aware extension loader exists.
 
 Mod-local shader effect manifests are validated and kept opt-in. This does not enable a global shader pack or claim the current renderer compiles or applies the shader. Actual gameplay behavior requires a runtime adapter with the matching implemented capability.
 
