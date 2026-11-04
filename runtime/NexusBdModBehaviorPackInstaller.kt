@@ -211,7 +211,7 @@ object NexusBdModBehaviorPackInstaller {
             .put("minecraft:dimension_height",JSONObject().put("min_y",minY).put("height_range",height))
             .put("minecraft:default_biome",JSONObject().put("biome",j.optString("defaultBiome","minecraft:plains")))
         if (!j.isNull("cloudHeight")) c.put("minecraft:clouds",JSONObject().put("height",j.optInt("cloudHeight",128)))
-        val out = JSONObject().put("format_version","1.26.50").put("minecraft:dimension",JSONObject()
+        val out = JSONObject().put("format_version","1.21.80").put("minecraft:dimension",JSONObject()
             .put("description",JSONObject().put("identifier",identifier)).put("components",c))
         writeJson(File(root,"dimensions/${identifier.replace(':','/')}.json"),out)
     }
@@ -294,7 +294,7 @@ object NexusBdModBehaviorPackInstaller {
             }
         }
         if (existing.length() > 0) {
-            writeJson(atlasFile, JSONObject().put("resource_pack_name", "nexus").put("texture_name", "atlas.$folder").put("padding", 8).put("num_mip_levels", 4).put("texture_data", existing))
+            writeJson(atlasFile, JSONObject().put("resource_pack_name", "nexus").put("texture_name", if (folder == "blocks") "atlas.terrain" else "atlas.items").put("padding", 8).put("num_mip_levels", 4).put("texture_data", existing))
         }
     }
 
