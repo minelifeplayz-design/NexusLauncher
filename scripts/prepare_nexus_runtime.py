@@ -451,6 +451,22 @@ def patch_external_apk_import(runtime: Path) -> None:
         handleNexusImportIntent();
         handleVersionDependentIntent();'''
     replace_once(main_activity, old_new_intent, new_new_intent, "Nexus APK/BDMod import onNewIntent")
+    old_post_eula = """        if (isInstanceShortcutIntent()) {
+            initializeLauncher();
+            return;
+        }
+        postEulaFlowRunning = true;"""
+    new_post_eula = """        Intent incoming = getIntent();
+        String incomingAction = incoming != null ? incoming.getAction() : null;
+        if (isInstanceShortcutIntent()
+                || "com.nexuslauncher.IMPORT_MINECRAFT_APK".equals(incomingAction)
+                || "com.nexuslauncher.IMPORT_BDMOD".equals(incomingAction)
+                || "com.nexuslauncher.APPLY_OPTIMIZATION_PROFILE".equals(incomingAction)) {
+            initializeLauncher();
+            return;
+        }
+        postEulaFlowRunning = true;"""
+    replace_once(main_activity, old_post_eula, new_post_eula, "Skip changelog during Nexus runtime handoffs")
 
     importer = runtime / "app/src/main/java/org/levimc/launcher/core/mods/NexusBdModImporter.kt"
     importer.parent.mkdir(parents=True, exist_ok=True)
