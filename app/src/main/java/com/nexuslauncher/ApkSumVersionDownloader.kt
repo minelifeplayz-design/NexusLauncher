@@ -186,6 +186,29 @@ internal object ApkSumVersionDownloader {
             extractUrls(source).forEach { candidates.add(it) }
         }
 
+        // Some archive revisions define the download endpoint in a same-site
+        // JavaScript bundle rather than in the HTML. Inspect a bounded number of
+        // provider-owned scripts, but never execute remote JavaScript in Nexus.
+        document.select("script[src]").take(12).forEach { script ->
+            val scriptUrl = script.absUrl("src")
+            val scriptHost = runCatching { URL(scriptUrl).host.lowercase(Locale.ROOT) }.getOrNull()
+            if (scriptUrl.startsWith("https://") &&
+                (scriptHost == "apksum.com" || scriptHost?.endsWith(".apksum.com") == true)) {
+                runCatching {
+                    Jsoup.connect(scriptUrl)
+                        .userAgent("Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/125 Mobile Safari/537.36")
+                        .timeout(12_000)
+                        .ignoreContentType(true)
+                        .execute()
+                        .body()
+                }.getOrNull()?.let { source ->
+                    extractUrls(source).forEach { raw ->
+                        candidates.add(runCatching { URL(URL(scriptUrl), raw).toString() }.getOrDefault(raw))
+                    }
+                }
+            }
+        }
+
         return candidates.asSequence()
             .mapNotNull { raw -> normalizeCandidate(raw, response.url()) }
             .firstOrNull { candidate ->
