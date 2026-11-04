@@ -602,9 +602,13 @@ object NexusBdModImporter {
                 finalDirectory.deleteRecursively()
                 "The native module was written but the Bedrock mod manager did not recognize it."
             }
-            val contentResult = runCatching {
-                NexusBdModBehaviorPackInstaller.install(context, archive, manifest, version)
-            }.getOrElse { "Native module installed, but content pack installation failed: " + (it.message ?: "unknown error") }
+            val contentResult = if (NexusBdModBehaviorPackInstaller.hasSupportedContent(archive, manifest)) {
+                runCatching {
+                    NexusBdModBehaviorPackInstaller.install(context, archive, manifest, version)
+                }.getOrElse { "Native module installed, but content pack installation failed: " + (it.message ?: "unknown error") }
+            } else {
+                "No script/data/assets content found; installed native module only."
+            }
             return "Installed " + name + " (" + packageVersion + ") into profile '" +
                 version.directoryName + "' for " + activeAbi + ". It will load on the next game launch if its Minecraft version requirement matches. " + contentResult
         }
