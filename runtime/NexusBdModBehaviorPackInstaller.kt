@@ -37,6 +37,7 @@ object NexusBdModBehaviorPackInstaller {
             val staging = File(packs, ".nexus-$id-${UUID.randomUUID()}").canonicalFile
             check(staging.mkdirs()) { "Could not create pack staging directory." }
             val packId = uuid("pack:$id")
+            var resourceStatus = ""
             try {
                 entries.filter { it.second.startsWith("scripts/") }.forEach { (entry, p) ->
                     copy(zip, entry, File(staging, p), staging)
@@ -71,16 +72,18 @@ object NexusBdModBehaviorPackInstaller {
                 activate(root, target, "world_behavior_packs.json")
                 val resourceEntries = entries.filter { it.second.startsWith("assets/") && it.second.length > "assets/".length }
                 if (resourceEntries.isNotEmpty()) {
-                    runCatching { installResourcePack(root, id, manifest, resourceEntries, zip) }
-                        .onFailure { android.util.Log.w("NexusBDMod", "Resource pack install failed for $id", it) }
+                    resourceStatus = runCatching {
+                        installResourcePack(root, id, manifest, resourceEntries, zip)
+                        " Resource pack installed and enabled for existing worlds."
+                    }.getOrElse {
+                        android.util.Log.w("NexusBDMod", "Resource pack install failed for $id", it)
+                        " Resource pack installation failed: " + (it.message ?: it.javaClass.simpleName) + "."
+                    }
                 }
             } catch (error: Throwable) {
                 staging.deleteRecursively()
                 throw error
             }
-            val resourceStatus = if (entries.any { it.second.startsWith("assets/") && it.second.length > "assets/".length }) {
-                " Assets were copied to a separate Bedrock resource pack and enabled for existing worlds when installation succeeded; check logcat for a resource-pack warning."
-            } else ""
             return "Installed live Bedrock behavior pack. Supported api.on events deliver bounded JSON objects from Minecraft Script API." + resourceStatus +
                 " Advanced dimension rules and GLSL shader rendering still require separate runtime adapters."
         }
@@ -269,6 +272,7 @@ object NexusBdModBehaviorPackInstaller {
             activate(root, target, "world_resource_packs.json")
         } catch (error: Throwable) {
             staging.deleteRecursively()
+            target.deleteRecursively()
             throw error
         }
     }
