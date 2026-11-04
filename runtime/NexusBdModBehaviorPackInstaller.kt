@@ -11,7 +11,7 @@ import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
-/** Converts supported Nexus scripts/data into a real Bedrock behavior pack. */
+/** Converts supported Nexus scripts/data into a real Bedrock behavior pack; Rhino's optional java.beans bridge is excluded by Android R8 rules. */
 object NexusBdModBehaviorPackInstaller {
     @JvmStatic
     fun install(context: Context, archive: File, manifest: JSONObject, version: GameVersion): String {
