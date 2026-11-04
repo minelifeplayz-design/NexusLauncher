@@ -86,7 +86,7 @@ The Android builder packages only the declared binary. The Bedrock Client asks f
 
 The single-root package format is a **Nexus-facing design**. Bedrock's existing content loader does not automatically interpret arbitrary `assets/`, `data/`, or `scripts/` files as a universal mod. A compatible runtime adapter and mod SDK must implement each capability and map it into supported game APIs. The launcher must not claim a mod is active merely because it can validate or extract it.
 
-The Bedrock Client now installs explicitly declared, ABI-compatible native modules into the selected profile's real native-mod directory. Compatible native modules are loaded by the client's native loader on the next launch. The JavaScript, data-driven content, custom-dimension and renderer declarations are still not translated into live game features; they require additional runtime adapters and end-to-end tests.
+The Bedrock Client now installs explicitly declared, ABI-compatible native modules into the selected profile's real native-mod directory. Compatible native modules are loaded by the client's native loader on the next launch. Script-only BDMods are adapted to a Bedrock behavior pack and supported Script API events are published as bounded JSON objects to `api.on` callbacks. Supported data definitions are translated into behavior-pack files, but this is not full registry integration: custom textures/resource-pack activation, complex entity behavior, advanced world generation and version-specific dimension validation remain limited. Shader declarations remain metadata only because the pinned launcher runtime does not expose the Minecraft renderer implementation or a supported per-effect render hook.
 
 
 ## Custom dimensions in a BDMod
