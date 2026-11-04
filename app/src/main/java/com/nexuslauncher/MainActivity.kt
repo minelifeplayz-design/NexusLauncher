@@ -1054,7 +1054,7 @@ private fun SettingsScreen() {
         Text("ACCOUNT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         SettingInfo(Icons.Default.Person, "Nexus account", "No account is connected in this offline launcher build.")
         Text("ABOUT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        SettingInfo(Icons.Default.Info, "Version", "$appVersion · Android companion build") {}
+        SettingInfo(Icons.Default.Info, "Version", "$appVersion · Android companion build")
         Text("Saved optimization profiles are not yet applied inside Minecraft. A runtime/settings adapter is required.", color = Muted, fontSize = 11.sp)
     }
 }
