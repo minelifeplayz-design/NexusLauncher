@@ -13,13 +13,13 @@ Nexus currently uses two sources for two different jobs:
 - Official Minecraft release notes are the reference for release naming and release history: https://feedback.minecraft.net/hc/en-us/sections/360001186971
 - APKSum is a third-party archive with Android APK version pages across recent and older release branches: https://www.apksum.com/app/minecraft/com.mojang.minecraftpe
 
-APKSum is not a Mojang/Microsoft distribution service. Nexus opens a version-specific archive page in the user's browser; it does not re-host the APK or claim that the third-party file is safe or publisher-authenticated. The current provider integration intentionally uses version pages rather than scraping undocumented binary endpoints.
+APKSum is not a Mojang/Microsoft distribution service. Nexus does not re-host the APK or claim that a third-party file is safe or publisher-authenticated. The Install flow fetches the version-specific page, searches its HTML and a bounded number of provider-owned scripts for a direct HTTPS APK URL, then downloads the APK to `filesDir/apk-installs/`. It verifies that the response is a ZIP/APK and that the package name is `com.mojang.minecraftpe`; the embedded runtime still performs its signer-lineage validation before creating a profile.
 
-The app parses the APKSum archive page for version-specific download-page URLs when online and keeps a curated set of exact version pages as an offline fallback. These are **provider pages**, not guaranteed direct binary URLs; the user still downloads the file on the provider page and imports it into Nexus. Archive entries, device ABI, signer lineage, and runtime compatibility must be checked per build.
+The app parses the APKSum archive page for version-specific download-page URLs when online and keeps a curated set of exact version pages as an offline fallback. When a direct link is available, Install downloads automatically and hands the private file to the runtime importer. Some archive versions may require an interactive verification step or may no longer expose a direct link; those fail with a message rather than saving a webpage as an APK. The list contains one global Import APK action, not an import button on every version card.
 
 ## Managed APK import flow
 
-The Versions tab opens a version-specific APKSum download page. The user downloads the APK from that page, then chooses **Import to Nexus** and selects the downloaded file. The import intent targets the runtime activity in the same application package; it does not launch or install a second Nexus client APK.
+Each version card has one **Install version** button. It downloads the selected build into Nexus's persistent app-private storage and passes a content URI to the runtime activity inside the same application package. The runtime importer asks for a profile ID and extracts the game/native libraries into an isolated profile; it does not install the APK through Android's package installer. A single **Import APK** button at the top handles builds absent from the catalogue. **Create isolated profile from installed Minecraft** bundles the installed base APK and split APKs into a private `.apks` archive and submits it through the same importer.
 
 The runtime import code validates the package name and checks the imported signing certificate against the installed Play Store Minecraft signing-certificate lineage before extracting game files. It supports APK/APKS import paths in the runtime, while XAPK and arbitrary repackaged files are not trusted. A successful signature match does not guarantee that an old build is compatible or malware-free.
 
@@ -27,7 +27,7 @@ The APK is an input artifact, not an Android package installation. The existing 
 
 ## Runtime research candidate
 
-LeviLaunchroid (https://github.com/LiteLDev/LeviLaunchroid) is pinned as the runtime source in the manual build workflow. It is Apache-2.0 licensed; preserve its notices and the other bundled/submodule licences. Its runtime still requires ARM64 hardware and a legitimate Google Play Minecraft copy for the signer-lineage check. The merge path is code-complete enough to attempt a build, but not yet build- or device-verified.
+LeviLaunchroid (https://github.com/LiteLDev/LeviLaunchroid) is pinned as the runtime source in the manual build workflow. It is Apache-2.0 licensed; preserve its notices and the other bundled/submodule licences. Its runtime still requires ARM64 hardware and a legitimate Google Play Minecraft copy for the signer-lineage check. The merge and download paths are implemented in source but are not yet build- or device-verified.
 
 Before adopting or porting it, Nexus should review the current source, all bundled/submodule licenses, signature checks, supported Minecraft builds, account handling, and native ABI requirements. Preserve the required Apache-2.0 notices if any code is reused.
 
