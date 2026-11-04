@@ -7,8 +7,10 @@ on:
     branches:
       - feature/bedrock-runtime-integration
     paths:
-      - runtime/NexusBdModBehaviorPackInstaller.kt
-      - scripts/merge_nexus_launcher.py
+      - app/**
+      - runtime/**
+      - scripts/**
+      - .github/workflows/android.yml
 
 permissions:
   contents: read
