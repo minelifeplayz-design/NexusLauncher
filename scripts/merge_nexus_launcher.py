@@ -83,6 +83,7 @@ def merge_sources(nexus: Path, runtime: Path) -> None:
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.8.7'
     implementation 'androidx.documentfile:documentfile:1.0.1'
     implementation 'org.mozilla:rhino:1.7.15'
     implementation 'org.jsoup:jsoup:1.18.3'
