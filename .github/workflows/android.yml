@@ -101,6 +101,12 @@ jobs:
       - name: Merge Nexus UI, BedLoader tools, and runtime into one application
         run: python3 nexus/scripts/merge_nexus_launcher.py runtime/LeviLaunchroid --nexus-repo nexus
 
+      - name: Final Kotlin compile preflight
+        working-directory: runtime/LeviLaunchroid
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:compileDebugKotlin
+
       - name: Build the single Nexus APK
         working-directory: runtime/LeviLaunchroid
         run: |
