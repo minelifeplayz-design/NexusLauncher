@@ -1,0 +1,27 @@
+name: Validate Nexus source (no APK build)
+
+on:
+  push:
+    branches:
+      - feature/bedrock-runtime-integration
+  pull_request:
+    branches:
+      - feature/bedrock-runtime-integration
+
+permissions:
+  contents: read
+
+jobs:
+  source-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Nexus source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Python integration scripts
+        run: python -m py_compile scripts/prepare_nexus_runtime.py scripts/merge_nexus_launcher.py scripts/validate_nexus_source.py
+      - name: Check single-app and version-install invariants
+        run: python scripts/validate_nexus_source.py
