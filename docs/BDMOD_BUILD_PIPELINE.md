@@ -58,7 +58,7 @@ The package format is language-neutral. The builder recognizes these source fami
 | Language / content | Current built-in behavior | Compiler requirement |
 |---|---|---|
 | JSON, YAML, TOML, XML | Bundled as data source | Runtime schema/loader |
-| JavaScript | Bundled as script source | A compatible runtime script engine |
+| JavaScript | Executed by the embedded Rhino engine with Java class access disabled and an instruction budget | Live game-event bridge and implemented Nexus APIs |
 | GLSL-style shader source | Bundled as shader source | A compatible renderer/backend compiler |
 | TypeScript | Source detected and bundled with warning | TypeScript compiler adapter |
 | Java | Source detected and bundled with warning | Java compiler/runtime adapter |
@@ -85,7 +85,7 @@ This makes language support extensible without pretending that a C++ compiler, J
 
 ## Roadmap for actual executable compilation
 
-1. **Portable script runtime:** select and integrate a maintained embedded JavaScript engine, then expose only the versioned Nexus script API.
+1. **Portable script runtime:** first version implemented with embedded Rhino, Java class access disabled, bounded script size/instruction execution, `api.log` and `api.on`. Continue hardening and connect real game events through the Bedrock adapter.
 2. **JVM target:** add a Java/Kotlin toolchain distribution and decide whether mods run on a JVM-compatible runtime or are transformed into a supported Android runtime format.
 3. **TypeScript:** ship a TypeScript compiler adapter that emits JavaScript compatible with the selected script engine.
 4. **Native C/C++:** provide NDK/Clang toolchain packs for supported Android ABIs, then add a trusted native-extension manifest, ABI checks, signatures, permission declarations and loader isolation.
@@ -124,10 +124,10 @@ Implemented in the launcher branch:
 Not yet implemented:
 
 - Bundled JavaScript/TypeScript, Java, Kotlin, C/C++, C# or Rust compiler toolchains.
-- Execution of those source languages in the Bedrock runtime.
+- Execution of TypeScript, Java, Kotlin, C/C++, C# and Rust in the Bedrock runtime.
 - Trusted native extension installation/loading.
 - Live shader compilation and in-game per-effect rendering.
-- Automatic mod activation in the playable Bedrock runtime.
+- Automatic activation of Nexus-defined items, blocks, entities, dimensions, native mixins and shaders in the playable Bedrock runtime.
 
 This status is deliberately explicit: the first compiler milestone delivers a real on-device package build pipeline, while executable language support is added only alongside its matching compiler and runtime implementation.
 
