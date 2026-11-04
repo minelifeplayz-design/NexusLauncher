@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare the pinned Apache-2.0 LeviLaunchroid runtime as the Nexus Bedrock Client.
+"""Prepare the pinned Apache-2.0 LeviLaunchroid runtime for the single Nexus Launcher APK.
 
 This script runs in CI after a clean checkout of LiteLDev/LeviLaunchroid.
 It performs small, explicit branding and security patches; it fails closed when
@@ -634,7 +634,7 @@ def prepare_branding(runtime: Path, nexus_repo: Path) -> None:
     replace_once(
         gradle,
         'applicationId "org.levimc.launcher"',
-        'applicationId "com.nexuslauncher.client"',
+        'applicationId "com.nexuslauncher"',
         "runtime package ID",
     )
 
@@ -643,7 +643,7 @@ def prepare_branding(runtime: Path, nexus_repo: Path) -> None:
         text = strings.read_text(encoding="utf-8")
         text = re.sub(
             r'(<string\s+name="app_name">).*?(</string>)',
-            r"\1Nexus Bedrock Client\2",
+            r"\1Nexus Launcher\2",
             text,
             count=1,
         )
@@ -708,7 +708,7 @@ def main() -> None:
         add_modification_notice(runtime / relative)
 
     (runtime / "local.properties").write_text("curseforge.api_key=\n", encoding="utf-8")
-    print("Prepared Nexus Bedrock Client runtime source.")
+    print("Prepared Bedrock runtime source for the single Nexus Launcher app.")
     print("Imported APKs are checked against the installed Minecraft signing-certificate lineage.")
     print("Legacy releases below 1.21.80 are allowed only as experimental launches.")
 
