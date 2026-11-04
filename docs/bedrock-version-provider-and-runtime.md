@@ -17,15 +17,13 @@ APKSum is not a Mojang/Microsoft distribution service. Nexus opens a version-spe
 
 The app parses the APKSum archive page for version-specific download-page URLs when online and keeps a curated set of exact version pages as an offline fallback. These are **provider pages**, not guaranteed direct binary URLs; the user still downloads the file on the provider page and imports it into Nexus. Archive entries, device ABI, signer lineage, and runtime compatibility must be checked per build.
 
-## Managed APK import in this prototype
+## Managed APK import flow
 
-The Version Manager can copy a user-selected single APK into Nexus app-private storage:
+The Versions tab opens a version-specific APKSum download page. The user downloads the APK from that page, then chooses **Import to Nexus** and selects the downloaded file. The import intent targets the runtime activity in the same application package; it does not launch or install a second Nexus client APK.
 
-    filesDir/instances/<version>/base.apk
+The runtime import code validates the package name and checks the imported signing certificate against the installed Play Store Minecraft signing-certificate lineage before extracting game files. It supports APK/APKS import paths in the runtime, while XAPK and arbitrary repackaged files are not trusted. A successful signature match does not guarantee that an old build is compatible or malware-free.
 
-It checks that the package name is com.mojang.minecraftpe and calculates a SHA-256 fingerprint. The package-name check does not authenticate the publisher or prove license ownership. Split APK sets and XAPK/APKS bundles are not supported in this stage.
-
-The APK is an input artifact, not an Android package installation. The merged runtime activity is targeted within the same Nexus application ID; it must not install over the user's system Minecraft app or depend on a second companion package. This path is implemented in the workflow but remains unverified until a manual build and device test pass.
+The APK is an input artifact, not an Android package installation. The existing system Minecraft app remains installed separately. The one-app merge is implemented in the manual workflow but remains unverified until the workflow builds successfully and the import/launch path is tested on ARM64 Android hardware.
 
 ## Runtime research candidate
 
@@ -35,4 +33,4 @@ Before adopting or porting it, Nexus should review the current source, all bundl
 
 ## Next engineering milestone
 
-Merge the launcher UI and Bedrock runtime into one application ID and one APK first. Then test the full in-app version flow on a physical ARM64 Android device: provider metadata and permitted downloads, split APK extraction, native library loading, app-private data isolation, world import/export and backup, per-instance settings, signer/ownership checks, and clean failure handling. The version Install button should prepare an internal profile rather than invoke Android's app installer. Only enable Play after a supported version launches reliably.
+Run the manual one-APK build and then test the full in-app version flow on a physical ARM64 Android device: provider metadata and permitted downloads, split APK extraction, native library loading, app-private data isolation, world import/export and backup, per-instance settings, signer/ownership checks, and clean failure handling. The version Install button should prepare an internal profile rather than invoke Android's app installer. Only enable Play after a supported version launches reliably.
