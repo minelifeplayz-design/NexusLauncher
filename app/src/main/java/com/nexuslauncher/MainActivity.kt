@@ -389,8 +389,10 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
         runCatching { fetchBedrockVersionCatalogue() }
             .onSuccess { live ->
                 if (live.isNotEmpty()) {
-                    catalogue = live
-                    providerStatus = "Live catalogue · ${live.size} version download pages from APKSum"
+                    catalogue = (live + bedrockVersionCatalogue)
+                        .distinctBy { it.version }
+                        .sortedWith { left, right -> compareBedrockVersions(right.version, left.version) }
+                    providerStatus = "Live catalogue plus legacy archive · ${catalogue.size} versions"
                 } else {
                     providerStatus = "Showing cached versions; provider returned no compatible entries."
                 }
