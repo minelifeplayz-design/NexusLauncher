@@ -10,8 +10,10 @@
 - registers data-driven item, block, entity, recipe, effect, biome, dimension and component metadata in a per-mod registry;
 - parses custom dimension definitions and validates declarative mixin hook manifests against the versioned Nexus dimension hook catalogue;
 - runs JavaScript entrypoints using Rhino with Java class access disabled and an instruction budget;
-- exposes a small script API (`api.log(message)` and `api.on(eventName, handler)`); and
-- isolates handler failures by disabling the failing mod's subscriptions.
+- exposes a small companion-side script API (`api.log(message)` and `api.on(eventName, handler)`); and
+- isolates companion-side handler failures by disabling the failing mod's subscriptions.
+
+The companion engine is not the Bedrock game process. Its JavaScript events are not live Bedrock events.
 
 ## Starter script
 
@@ -46,9 +48,17 @@ Content JSON files in the recognized `data/` folders must include a namespaced `
 
 The engine currently supports only `events.listen`, `content.register`, and `log` capability declarations. Unsupported capabilities cause activation to fail instead of being silently granted. Java interop is disabled in the embedded script context; entrypoint size is limited to 512 KiB, JSON data files to 256 KiB, event payloads to 64 KiB, and script instruction execution is budgeted. These controls reduce risk but are not a substitute for a separate process, OS-level sandbox, review, or malware scanning. Only install mods from sources you trust.
 
+## Native gameplay install path
+
+The companion builder and validator now accept ABI-scoped native modules only when `nexus.json` explicitly declares `native.code` and maps every binary in `native.entries`. The **Install native gameplay module in Bedrock Client** action forwards the package to the client. The client asks for permission, selects a supported device ABI, and installs the module into the selected Minecraft profile's native `mods/<id>/` directory using the manifest format expected by LeviLaunchroid's `ModNativeLoader`. Compatible modules are loaded by the real native loader the next time that game profile launches.
+
+This is an executable-code permission: native modules run inside the Minecraft process. The client checks archive paths, size limits, ABI mapping and declared Minecraft-version patterns, but it is not a malware scanner or process sandbox. Only install trusted modules. The importer currently supports one primary shared object per BDMod.
+
+See [BDMod native gameplay modules](BDMOD_NATIVE_RUNTIME.md) for the package schema, actual SDK build route and limitations.
+
 ## Important runtime boundary
 
-This first engine executes supported JavaScript and manages metadata and event subscriptions inside the Nexus app. It is not yet connected to every live Bedrock game subsystem. Real item/block/entity registration, world mutation, custom dimension activation, native mixins, multiplayer replication and shader compilation/rendering require an adapter in the actual client runtime that implements and advertises those capabilities. Until that bridge exists, registered content and dimensions are SDK metadata, and events only run when a host publishes them.
+The native module path above reaches the real Bedrock client loader for compiled, compatible native mods. The companion Rhino engine remains separate: its JavaScript handlers are not bridged to game events. Data-driven item/block/entity registrations, custom dimension activation, native mixins declared as Nexus JSON, multiplayer replication, and shader compilation/rendering still need their own live game adapters. Registered content and dimensions remain Nexus metadata until those adapters exist.
 
 ## Build
 
