@@ -346,6 +346,7 @@ def patch_external_apk_import(runtime: Path) -> None:
             editor.save();
             Toast.makeText(this, "Applied Nexus graphics settings to " + selected.displayName
                     + ". Restart Minecraft if it is already running.", Toast.LENGTH_LONG).show();
+            finish();
         } catch (Exception error) {
             String message = error.getMessage() != null ? error.getMessage() : error.getClass().getSimpleName();
             Toast.makeText(this, "Could not apply graphics settings: " + message, Toast.LENGTH_LONG).show();
@@ -366,16 +367,22 @@ def patch_external_apk_import(runtime: Path) -> None:
         new android.app.AlertDialog.Builder(this)
                 .setTitle("Install Nexus BDMod?")
                 .setMessage("This package may contain executable native code and/or a Bedrock behavior pack with scripts and data. Native code runs inside the Minecraft process. Review the source and install only mods you trust. Supported content packs are enabled for existing worlds in the selected profile.")
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton("Cancel", (dialog, which) -> finish())
                 .setPositiveButton("Install", (dialog, which) -> {
                     new Thread(() -> {
                         try {
                             String result = org.levimc.launcher.core.mods.NexusBdModImporter.install(
                                     getApplicationContext(), uri, selected);
-                            runOnUiThread(() -> Toast.makeText(this, result, Toast.LENGTH_LONG).show());
+                            runOnUiThread(() -> {
+                                Toast.makeText(this, result, Toast.LENGTH_LONG).show();
+                                finish();
+                            });
                         } catch (Exception error) {
                             String message = error.getMessage() != null ? error.getMessage() : error.getClass().getSimpleName();
-                            runOnUiThread(() -> Toast.makeText(this, "BDMod install failed: " + message, Toast.LENGTH_LONG).show());
+                            runOnUiThread(() -> {
+                                Toast.makeText(this, "BDMod install failed: " + message, Toast.LENGTH_LONG).show();
+                                finish();
+                            });
                         }
                     }, "nexus-bdmod-install").start();
                 })
