@@ -14,25 +14,27 @@ Nexus is a mobile-first Android launcher and modding workspace for a future exte
 - Runtime engine tests for script events, Java interop denial, content metadata, dimensions and hook declarations.
 - Runtime-neutral mod event host with capability grants, deterministic event ordering, handler limits and per-mod failure isolation (game events still need wiring in the Bedrock adapter).
 - Unit tests for the mod event host and opt-in shader manifest validation.
+- Import the same Minecraft APK more than once into the Bedrock Client, assigning a different unique profile ID to each isolated game instance.
+- Route APK/APKS imports from the companion launcher to the real Bedrock Client profile importer.
+- Install explicitly permissioned, ABI-specific native `.bdmod` modules into a selected game profile; the client native loader loads compatible modules on the next launch.
 - GitHub Actions builds the launcher shell and the separate LeviLaunchroid-based client APK.
 
 ## Modding documentation
 
 - [BDMod format](docs/BDMOD_FORMAT.md)
 - [BDMod runtime engine](docs/BDMOD_RUNTIME_ENGINE.md)
+- [BDMod native gameplay modules](docs/BDMOD_NATIVE_RUNTIME.md)
 - [Mobile BDMod build pipeline and language toolchain architecture](docs/BDMOD_BUILD_PIPELINE.md)
 - [Dimension SDK](docs/DIMENSION_SDK.md)
 - [Dimension Studio roadmap](docs/DIMENSION_STUDIO_ROADMAP.md)
 
 ## Important implementation status
 
-A successful `.bdmod` build currently validates and packages project files. It does **not** mean every language has a compiler bundled or that every included script, native extension, dimension feature or shader executes in-game.
+The built-in builder validates and packages projects. It now supports explicitly declared precompiled native modules under `native/<abi>/`, provided the manifest declares the `native.code` capability and the ABI/path map. The Bedrock Client asks the player for consent, installs the native module into the selected profile, and the actual native loader loads compatible modules on the next game launch.
 
-JavaScript entrypoints execute in the embedded Rhino context with Java class access disabled and a bounded instruction budget. The engine registers data-driven definitions as Nexus metadata and validates versioned hook declarations. TypeScript, Java, Kotlin, C/C++, C# and Rust are recognized, but need compatible compiler adapters; this version does not bundle those compilers. The event bus needs the live Bedrock adapter to publish actual game events. Native binaries are blocked from ordinary packages until a trusted, ABI-aware extension loader exists.
+The bundled Android app does not yet include a C/C++/NDK compiler. Developers must build a compatible shared object with the pinned Preloader Android SDK and package it with the Nexus builder. The current client importer supports one primary native module library per BDMod; dependent shared-library staging and in-app native-module management still need work.
 
-Mod-local shader effect manifests are validated and kept opt-in. This does not enable a global shader pack or claim the current renderer compiles or applies the shader. Actual gameplay behavior still requires a bridge to the live Bedrock client runtime with the matching implemented capability. The current engine does not yet inject native mixins or activate custom dimensions, native content, or shaders in-game.
-
-The companion launcher and the separate Bedrock client runtime are distinct components. The CI workflow builds them separately. Treat a workflow run as successful only after checking the matching commit and both job results.
+The companion Rhino JavaScript engine is not yet connected to real Bedrock game events. Declarative items, blocks, entities, custom dimensions and world behavior are not yet translated into live game registries. GLSL effect manifests remain opt-in declarations and are not compiled or rendered by the Bedrock renderer. These capabilities must not be reported as active merely because their declarations are present.
 
 ## Build
 
