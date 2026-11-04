@@ -189,10 +189,13 @@ class BdModEngine(
         val dataRoot = File(root, "data")
         if (dataRoot.exists()) {
             require(dataRoot.isDirectory) { "data must be a directory." }
-            dataRoot.walkTopDown().filter { it.isFile && it.extension.equals("json", true) }.forEach {
-                require(it.length() <= MAX_DATA_JSON_BYTES) { "Data JSON exceeds 256 KB: ${it.name}." }
-                runCatching { JSONObject(it.readText(Charsets.UTF_8)) }.getOrElse {
-                    throw IllegalArgumentException("Invalid data JSON: ${it.absolutePath.removePrefix(root.absolutePath + File.separator).replace(File.separatorChar, '/')}.", it)
+            dataRoot.walkTopDown().filter { it.isFile && it.extension.equals("json", true) }.forEach { dataFile ->
+                require(dataFile.length() <= MAX_DATA_JSON_BYTES) { "Data JSON exceeds 256 KB: ${dataFile.name}." }
+                val relativePath = dataFile.absoluteFile.path
+                    .removePrefix(root.absoluteFile.path + File.separator)
+                    .replace(File.separatorChar, '/')
+                runCatching { JSONObject(dataFile.readText(Charsets.UTF_8)) }.getOrElse { failure ->
+                    throw IllegalArgumentException("Invalid data JSON: $relativePath.", failure)
                 }
             }
         }
