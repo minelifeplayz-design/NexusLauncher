@@ -106,8 +106,8 @@ object BdModProjectCompiler {
 // Runs inside the Nexus sandbox. Events are published by a compatible game adapter.
 
 api.log("My First Nexus Mod loaded");
-api.on("player.join", function (payloadJson) {
-    api.log("Player joined: " + payloadJson);
+api.on("player.join", function (event) {
+    api.log("Player joined: " + event.name);
 });
 """
         )
