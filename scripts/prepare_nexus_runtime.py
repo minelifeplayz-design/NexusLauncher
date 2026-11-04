@@ -219,6 +219,29 @@ def patch_external_apk_import(runtime: Path) -> None:
 
     main_activity = runtime / "app/src/main/java/org/levimc/launcher/ui/activities/MainActivity.java"
     source = main_activity.read_text(encoding="utf-8")
+    replace_once(
+        main_activity,
+        "    private boolean postEulaFlowRunning;",
+        "    private boolean postEulaFlowRunning;\\n    private boolean nexusExternalImportPending;",
+        "Nexus external import return state",
+    )
+    source = main_activity.read_text(encoding="utf-8")
+    initialize_anchor = "        apkImportManager = new ApkImportManager(this, viewModel);"
+    initialize_replacement = """        apkImportManager = new ApkImportManager(this, viewModel);
+        apkImportManager.setOnImportCompleteListener(() -> {
+            if (nexusExternalImportPending) {
+                nexusExternalImportPending = false;
+                finish();
+            }
+        });
+        apkImportManager.setOnImportExitListener(() -> {
+            if (nexusExternalImportPending) {
+                nexusExternalImportPending = false;
+                finish();
+            }
+        });"""
+    replace_once(main_activity, initialize_anchor, initialize_replacement, "Nexus profile import return listeners")
+    source = main_activity.read_text(encoding="utf-8")
     old_ready = '''    private void onVersionManagerReady() {
         if (versionManager == null || binding == null) return;
         fileHandler = new FileHandler(this, viewModel, versionManager);
@@ -252,11 +275,14 @@ def patch_external_apk_import(runtime: Path) -> None:
         if (incoming == null) return;
         String action = incoming.getAction();
         if ("com.nexuslauncher.IMPORT_MINECRAFT_APK".equals(action)) {
+            nexusExternalImportPending = true;
             if (incoming.getData() == null) {
                 Toast.makeText(this, "The Nexus import request did not include an APK file.", Toast.LENGTH_LONG).show();
+                nexusExternalImportPending = false;
+                finish();
             } else if (apkImportManager != null) {
-                // Ask the user to assign a unique profile ID. Re-importing the same build
-                // with another ID creates a second independent game profile.
+                // Import into an isolated profile, then return to the Nexus UI.
+                // The runtime's APK/split extraction and signer checks remain in use.
                 apkImportManager.handleApkImportResult(incoming);
             }
         } else if ("com.nexuslauncher.IMPORT_BDMOD".equals(action)) {
@@ -356,6 +382,69 @@ def patch_external_apk_import(runtime: Path) -> None:
                 .show();
     }'''
     replace_once(main_activity, old_ready, new_ready, "Nexus APK import dispatch")
+    apk_import_manager = runtime / "app/src/main/java/org/levimc/launcher/util/ApkImportManager.java"
+    manager_source = apk_import_manager.read_text(encoding="utf-8")
+    replace_once(
+        apk_import_manager,
+        "    private OnImportCompleteListener importCompleteListener;",
+        """    private OnImportCompleteListener importCompleteListener;
+    private OnImportExitListener importExitListener;
+
+    public interface OnImportExitListener {
+        void onImportExit();
+    }""",
+        "Nexus APK import exit listener field",
+    )
+    manager_source = apk_import_manager.read_text(encoding="utf-8")
+    complete_setter = """    public void setOnImportCompleteListener(OnImportCompleteListener listener) {
+        this.importCompleteListener = listener;
+    }"""
+    complete_setter_new = """    public void setOnImportCompleteListener(OnImportCompleteListener listener) {
+        this.importCompleteListener = listener;
+    }
+
+    public void setOnImportExitListener(OnImportExitListener listener) {
+        this.importExitListener = listener;
+    }
+
+    private void notifyImportExit() {
+        if (importExitListener != null) importExitListener.onImportExit();
+    }"""
+    replace_once(apk_import_manager, complete_setter, complete_setter_new, "Nexus APK import exit listener setter")
+    manager_source = apk_import_manager.read_text(encoding="utf-8")
+    replace_once(
+        apk_import_manager,
+        "    @Override\n                    public void onCancelled() {\n                    }",
+        "    @Override\n                    public void onCancelled() {\n                        notifyImportExit();\n                    }",
+        "Nexus APK import cancel return",
+    )
+    manager_source = apk_import_manager.read_text(encoding="utf-8")
+    replace_once(
+        apk_import_manager,
+        """                            @Override
+                            public void onError(String errorMsg) {
+                                activity.runOnUiThread(() -> {
+                                    dismissProgress();
+                                    Toast.makeText(activity, errorMsg, Toast.LENGTH_LONG).show();
+                                });
+                            }""",
+        """                            @Override
+                            public void onError(String errorMsg) {
+                                activity.runOnUiThread(() -> {
+                                    dismissProgress();
+                                    Toast.makeText(activity, errorMsg, Toast.LENGTH_LONG).show();
+                                    notifyImportExit();
+                                });
+                            }""",
+        "Nexus APK import failure return",
+    )
+    manager_source = apk_import_manager.read_text(encoding="utf-8")
+    manager_source = manager_source.replace(
+        ".setPositiveButton(activity.getString(R.string.exit), v -> {})",
+        ".setPositiveButton(activity.getString(R.string.exit), v -> notifyImportExit())",
+    )
+    apk_import_manager.write_text(manager_source, encoding="utf-8")
+
     old_new_intent = '''        setIntent(intent);
         handleVersionDependentIntent();'''
     new_new_intent = '''        setIntent(intent);
