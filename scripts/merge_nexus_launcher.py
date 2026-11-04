@@ -92,7 +92,19 @@ def merge_sources(nexus: Path, runtime: Path) -> None:
         gradle = gradle.replace("dependencies {", "dependencies {\n" + compose_deps, 1)
     build.write_text(gradle, encoding="utf-8")
 
-    manifest = target / "AndroidManifest.xml"
+    # Rhino's optional JavaBean introspection bridge references java.beans,
+    # which is not part of Android's runtime API. Rhino's Android-compatible
+    # scripting path does not require these desktop-only classes; suppress
+    # only those missing optional references so R8 can finish minification.
+    proguard = runtime / "app/proguard-rules.pro"
+    if not proguard.is_file():
+        raise SystemExit("R8 compatibility fix: upstream app/proguard-rules.pro is missing")
+    proguard_text = proguard.read_text(encoding="utf-8")
+    rule = "-dontwarn java.beans.**"
+    if rule not in proguard_text:
+        proguard.write_text(proguard_text.rstrip() + "\n\n# Rhino optional desktop-only JavaBeans bridge is unavailable on Android.\n" + rule + "\n", encoding="utf-8")
+
+    manifest = target / "src/main/AndroidManifest.xml"
     xml = manifest.read_text(encoding="utf-8")
     launcher_filter = """            <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
