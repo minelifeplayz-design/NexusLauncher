@@ -247,7 +247,7 @@ object NexusBdModBehaviorPackInstaller {
         val target = File(packs, "nexus-$id").canonicalFile
         require(target.path.startsWith(packs.canonicalPath + File.separator)) { "Unsafe resource pack path." }
         require(!target.exists()) { "A resource pack for $id is already installed." }
-        val staging = File(packs, ".nexus-$id-\${UUID.randomUUID()}").canonicalFile
+        val staging = File(packs, ".nexus-$id-${UUID.randomUUID()}").canonicalFile
         check(staging.mkdirs()) { "Could not create resource-pack staging directory." }
         try {
             entries.forEach { (entry, path) ->
