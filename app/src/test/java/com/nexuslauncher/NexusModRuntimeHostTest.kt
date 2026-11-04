@@ -9,8 +9,8 @@ import org.junit.Test
 class NexusModRuntimeHostTest {
     private val host = NexusModRuntimeHost(
         listOf(
-            NexusRuntimeCapability("events.player", "Receive player lifecycle events."),
-            NexusRuntimeCapability("world.read", "Read world state.")
+            NexusRuntimeCapabilitySpec("events.player", "Receive player lifecycle events."),
+            NexusRuntimeCapabilitySpec("world.read", "Read world state.")
         )
     )
 
