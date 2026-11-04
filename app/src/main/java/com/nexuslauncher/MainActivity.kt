@@ -419,7 +419,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                 importMessage = "Download complete (${downloaded.bytes / (1024 * 1024)} MB). Opening the isolated-profile importer…"
                 importDownloadedApk(entry.version, downloaded.file)
             } catch (error: Exception) {
-                importMessage = "Could not auto-download Minecraft ${entry.version}: ${error.message ?: "provider error"}. You can still use the single Import APK option above."
+                importMessage = "Could not auto-download Minecraft ${entry.version}: ${error.message ?: "provider error"}. Open Version archive, download the APK in your browser, then use the single Import APK option above."
             } finally {
                 downloadingVersion = null
                 downloadProgress = 0
