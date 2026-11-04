@@ -167,11 +167,8 @@ private fun HomeScreen(
 ) {
     val context = LocalContext.current
     val minecraftInstalled = getInstalledMinecraftVersion(context) != null
-    val runtimeInstalled = remember {
-        runCatching { context.packageManager.getPackageInfo(NEXUS_RUNTIME_PACKAGE, 0) }.isSuccess
-    }
     Page {
-        Header("Minecraft Bedrock companion")
+        Header("Minecraft Bedrock launcher")
         Text("Welcome back.", fontSize = 29.sp, fontWeight = FontWeight.Bold)
         Text("Manage Minecraft versions and community content.", color = Muted, fontSize = 14.sp)
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface1).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -188,10 +185,7 @@ private fun HomeScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = Red)
             ) {
                 Icon(Icons.Default.SportsEsports, null); Spacer(Modifier.width(8.dp))
-                Text(if (runtimeInstalled) "Open Nexus runtime" else "Get Bedrock runtime APK", fontWeight = FontWeight.Bold)
-            }
-            if (!runtimeInstalled) {
-                Text("Download the nexus-bedrock-client-debug-apk artifact from the latest successful GitHub Actions run, install it, then return here. The client hosts the real game runtime and named profiles.", color = Muted, fontSize = 11.sp)
+                Text("Open embedded runtime", fontWeight = FontWeight.Bold)
             }
             if (minecraftInstalled) {
                 OutlinedButton(
@@ -202,7 +196,7 @@ private fun HomeScreen(
                     Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Launch system Minecraft directly")
                 }
             } else {
-                Text("Install a licensed Minecraft copy from Google Play to enable the Bedrock runtime runtime.", color = Muted, fontSize = 11.sp)
+                Text("Install a licensed Minecraft copy from Google Play to clone it into an isolated profile or use the official app directly.", color = Muted, fontSize = 11.sp)
             }
             Text("Minecraft keeps its normal touch-screen controls.", color = Muted, fontSize = 11.sp)
         }
@@ -447,9 +441,9 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
                 context.startActivity(importIntent)
-                importMessage = "Sent $displayName to Nexus runtime. In the client, choose a unique instance ID. Import the same build again with a different ID to keep another isolated copy."
+                importMessage = "Sent $displayName to Nexus runtime. In the runtime importer, choose a unique profile ID. Import the same build again with a different ID to keep another isolated copy."
             }.onFailure { error ->
-                importMessage = "Could not open the Bedrock runtime import flow: ${error.message ?: "unknown error"}. Check that the client APK is installed."
+                importMessage = "Could not open the Bedrock runtime import flow: ${error.message ?: "unknown error"}. Check that the embedded runtime is available in this Nexus build."
             }
         }
     }
