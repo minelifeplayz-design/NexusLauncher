@@ -30,6 +30,9 @@ jobs:
           fetch-depth: 1
           submodules: recursive
 
+      - name: Validate Nexus runtime preparation scripts
+        run: python3 -m py_compile nexus/scripts/prepare_nexus_runtime.py nexus/scripts/merge_nexus_launcher.py
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
