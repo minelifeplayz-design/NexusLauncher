@@ -201,8 +201,8 @@ internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary
                 Button(
                     onClick = {
                         val intent = Intent().apply {
-                            setClassName("com.nexuslauncher.client", "org.levimc.launcher.ui.activities.MainActivity")
-                            action = "com.nexuslauncher.client.APPLY_OPTIMIZATION_PROFILE"
+                            setClassName("com.nexuslauncher", "org.levimc.launcher.ui.activities.MainActivity")
+                            action = "com.nexuslauncher.APPLY_OPTIMIZATION_PROFILE"
                             putExtra("minecraftVersion", version)
                             putExtra("viewDistance", distance)
                             putExtra("fancyGraphics", fancy)
@@ -212,9 +212,9 @@ internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary
                         }
                         runCatching {
                             context.startActivity(intent)
-                            message = "Settings sent to Nexus Bedrock Client. They will be written to the matching Minecraft profile."
+                            message = "Settings sent to Nexus runtime. They will be written to the matching Minecraft profile."
                         }.onFailure {
-                            message = "Could not open Nexus Bedrock Client. Install the client APK and import this Minecraft version first."
+                            message = "Could not open Nexus runtime. Install the client APK and import this Minecraft version first."
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
