@@ -414,8 +414,8 @@ def patch_external_apk_import(runtime: Path) -> None:
     manager_source = apk_import_manager.read_text(encoding="utf-8")
     replace_once(
         apk_import_manager,
-        "    @Override\n                    public void onCancelled() {\n                    }",
-        "    @Override\n                    public void onCancelled() {\n                        notifyImportExit();\n                    }",
+        "                    @Override\n                    public void onCancelled() {\n                    }",
+        "                    @Override\n                    public void onCancelled() {\n                        notifyImportExit();\n                    }",
         "Nexus APK import cancel return",
     )
     manager_source = apk_import_manager.read_text(encoding="utf-8")
