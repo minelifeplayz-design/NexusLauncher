@@ -104,7 +104,7 @@ def merge_sources(nexus: Path, runtime: Path) -> None:
     if rule not in proguard_text:
         proguard.write_text(proguard_text.rstrip() + "\n\n# Rhino optional desktop-only JavaBeans bridge is unavailable on Android.\n" + rule + "\n", encoding="utf-8")
 
-    manifest = target / "src/main/AndroidManifest.xml"
+    manifest = target / "AndroidManifest.xml"
     xml = manifest.read_text(encoding="utf-8")
     launcher_filter = """            <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
