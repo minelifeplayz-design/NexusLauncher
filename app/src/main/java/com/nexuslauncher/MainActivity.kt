@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import org.jsoup.Jsoup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -265,8 +266,47 @@ private data class BedrockVersionEntry(
     val version: String,
     val channel: String,
     val releaseDate: String,
-    val note: String
+    val note: String,
+    val downloadUrl: String = LEGACY_APK_ARCHIVE_URL
 )
+
+private suspend fun fetchBedrockVersionCatalogue(): List<BedrockVersionEntry> = withContext(Dispatchers.IO) {
+    val document = Jsoup.connect(LEGACY_APK_ARCHIVE_URL)
+        .userAgent("Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/125 Mobile Safari/537.36")
+        .timeout(15_000)
+        .get()
+    val result = linkedMapOf<String, BedrockVersionEntry>()
+    val pattern = Regex("""/download/com\.mojang\.minecraftpe_([0-9][A-Za-z0-9._-]*)_free(?:[?#].*)?$""")
+    for (link in document.select("a[href*=/download/com.mojang.minecraftpe_]")) {
+        val href = link.absUrl("href")
+        val match = pattern.find(href) ?: continue
+        val version = match.groupValues[1]
+        val patch = version.substringAfterLast('.', "").toIntOrNull() ?: 0
+        val preview = patch >= 20
+        result.putIfAbsent(
+            version,
+            BedrockVersionEntry(
+                version = version,
+                channel = if (preview) "Preview" else "Release",
+                releaseDate = "APKSum archive",
+                note = if (preview) "Preview build" else "Version download page",
+                downloadUrl = href
+            )
+        )
+    }
+    result.values.sortedWith { left, right -> compareBedrockVersions(right.version, left.version) }
+}
+
+private fun compareBedrockVersions(left: String, right: String): Int {
+    val a = left.split('.').map { it.toIntOrNull() ?: 0 }
+    val b = right.split('.').map { it.toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val av = a.getOrElse(i) { 0 }
+        val bv = b.getOrElse(i) { 0 }
+        if (av != bv) return av.compareTo(bv)
+    }
+    return 0
+}
 
 private val bedrockVersionCatalogue = listOf(
     BedrockVersionEntry("26.60", "Release", "27 Oct 2026", "Latest stable listing"),
@@ -316,6 +356,23 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
     var settingsVersion by remember { mutableStateOf<String?>(null) }
     var installedVersion by remember { mutableStateOf(getInstalledMinecraftVersion(context)) }
     var channel by remember { mutableStateOf("Release") }
+    var catalogue by remember { mutableStateOf(bedrockVersionCatalogue) }
+    var providerStatus by remember { mutableStateOf("Loading live version sources…") }
+
+    LaunchedEffect(Unit) {
+        runCatching { fetchBedrockVersionCatalogue() }
+            .onSuccess { live ->
+                if (live.isNotEmpty()) {
+                    catalogue = live
+                    providerStatus = "Live catalogue · ${live.size} version download pages from APKSum"
+                } else {
+                    providerStatus = "Showing cached versions; provider returned no compatible entries."
+                }
+            }
+            .onFailure {
+                providerStatus = "Offline: showing cached versions. Open the archive to check availability."
+            }
+    }
     var importMessage by remember { mutableStateOf<String?>(null) }
     var launchInfo by remember { mutableStateOf<String?>(null) }
 
@@ -353,9 +410,9 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
     }
 
     val entries = when (channel) {
-        "Release" -> bedrockVersionCatalogue.filter { it.channel == "Release" }
-        "Preview" -> bedrockVersionCatalogue.filter { it.channel == "Preview" }
-        else -> bedrockVersionCatalogue
+        "Release" -> catalogue.filter { it.channel == "Release" }
+        "Preview" -> catalogue.filter { it.channel == "Preview" }
+        else -> catalogue
     }
 
     Page {
@@ -410,6 +467,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
         ) {
             Text("VERSION CATALOGUE", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
             Text("${entries.size} catalogue entries", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(providerStatus, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf("Release", "Preview", "All").forEach { filter ->
                     FilterChip(
@@ -438,14 +496,14 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(VERSION_ARCHIVE_URL))) }
-                                .onFailure { importMessage = "Could not open Google Play. Open the Play Store app and search for Minecraft." }
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(entry.downloadUrl))) }
+                                .onFailure { importMessage = "Could not open the version download page. Try the archive index instead." }
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Surface2)
                     ) {
-                        Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(5.dp)); Text("Official store")
+                        Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(5.dp)); Text("Get APK")
                     }
                     OutlinedButton(
                         onClick = {
