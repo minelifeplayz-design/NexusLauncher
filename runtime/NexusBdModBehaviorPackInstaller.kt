@@ -98,7 +98,7 @@ object NexusBdModBehaviorPackInstaller {
             "import { world, system } from \"@minecraft/server\";",
             "const __nexusHandlers = new Map();",
             "const api = { log(m) { console.warn(\"[Nexus/$id] \" + String(m).slice(0,2048)); }, on(n,h) { if(typeof n!==\"string\"||typeof h!==\"function\") throw new Error(\"Invalid api.on registration\"); const a=__nexusHandlers.get(n)||[]; if(a.length>=128) throw new Error(\"Handler limit reached\"); a.push(h); __nexusHandlers.set(n,a); } }; globalThis.api=api;",
-            "function __nexusDispatch(n,p) { const s=JSON.stringify(p||{}).slice(0,65536); for(const h of [...(__nexusHandlers.get(n)||[])]) { try { h(s); } catch(e) { console.warn(\"[Nexus/$id] handler failed: \"+String(e)); } } }",
+            "function __nexusDispatch(n,p) { let s; try { s=JSON.stringify(p||{}); } catch(e) { console.warn(\"[Nexus/$id] event serialization failed: \"+String(e)); return; } if(typeof s!==\"string\"||s.length>65536) { console.warn(\"[Nexus/$id] event payload exceeded 64 KB: \"+n); return; } const safe=JSON.parse(s); for(const h of [...(__nexusHandlers.get(n)||[])]) { try { h(safe); } catch(e) { console.warn(\"[Nexus/$id] handler failed: \"+String(e)); } } }",
             "function __nexusBind(e,n,m) { if(e&&typeof e.subscribe===\"function\") e.subscribe(v=>{ try{__nexusDispatch(n,m(v));}catch(x){console.warn(String(x));} }); }"
         ).joinToString("\n")
         val events = listOf(
