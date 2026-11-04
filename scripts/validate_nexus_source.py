@@ -28,6 +28,9 @@ assert 'Text("Import to Nexus")' not in main, "Remove per-version import actions
 assert 'private const val NEXUS_RUNTIME_PACKAGE = "com.nexuslauncher"' in main
 assert "getLaunchIntentForPackage(NEXUS_RUNTIME_PACKAGE)" not in main
 assert "ApkSumVersionDownloader.download(" in main
+assert "MinecraftLauncher(activity).launch(Intent(), selected" in main
+assert 'Text("YOUR ISOLATED PROFILES"' in main
+assert "VersionManager.initializeAsync(context)" in main
 assert 'File(context.filesDir, "apk-installs")' in downloader
 assert "resolveDirectApkUrl(pageUrl)" in downloader
 assert 'packageName != "com.mojang.minecraftpe"' in downloader
@@ -36,6 +39,8 @@ assert 'if (index == 0) "base.apk"' in installed
 assert "splitSourceDirs" in installed
 assert 'com.nexuslauncher.IMPORT_MINECRAFT_APK' in runtime_patch
 assert 'com.nexuslauncher.APPLY_OPTIMIZATION_PROFILE' in runtime_patch
+assert "nexusExternalImportPending" in runtime_patch
+assert "setOnImportExitListener" in runtime_patch
 assert '"com.nexuslauncher.client"' not in workspace
 assert 'applicationId "com.nexuslauncher"' in merge
 assert '<files-path name="apk_installs" path="apk-installs/" />' in paths
