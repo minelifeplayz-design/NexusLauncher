@@ -372,8 +372,49 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                 providerStatus = "Offline: showing cached versions. Open the archive to check availability."
             }
     }
+    val scope = rememberCoroutineScope()
     var importMessage by remember { mutableStateOf<String?>(null) }
     var launchInfo by remember { mutableStateOf<String?>(null) }
+    var downloadingVersion by remember { mutableStateOf<String?>(null) }
+    var downloadProgress by remember { mutableIntStateOf(0) }
+
+    fun importDownloadedApk(version: String, apk: File) {
+        val uri = FileProvider.getUriForFile(context, "\${context.packageName}.fileprovider", apk)
+        val intent = Intent(NEXUS_IMPORT_ACTION).apply {
+            setClassName(context.packageName, NEXUS_RUNTIME_MAIN_ACTIVITY)
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            putExtra("nexusRequestedVersion", version)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        context.startActivity(intent)
+        importMessage = "Downloaded Minecraft $version into Nexus storage. Choose a profile name in the runtime importer; the APK was not installed as an Android app."
+    }
+
+    fun installVersion(entry: BedrockVersionEntry) {
+        if (downloadingVersion != null) return
+        scope.launch {
+            downloadingVersion = entry.version
+            downloadProgress = 0
+            importMessage = "Preparing Minecraft \${entry.version}…"
+            try {
+                val downloaded = ApkSumVersionDownloader.download(
+                    context = context,
+                    version = entry.version,
+                    pageUrl = entry.downloadUrl,
+                    onProgress = { progress ->
+                        Handler(Looper.getMainLooper()).post { downloadProgress = progress }
+                    }
+                )
+                importMessage = "Download complete (\${downloaded.bytes / (1024 * 1024)} MB). Opening the isolated-profile importer…"
+                importDownloadedApk(entry.version, downloaded.file)
+            } catch (error: Exception) {
+                importMessage = "Could not auto-download Minecraft \${entry.version}: \${error.message ?: "provider error"}. You can still use the single Import APK option above."
+            } finally {
+                downloadingVersion = null
+                downloadProgress = 0
+            }
+        }
+    }
 
     val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -418,14 +459,24 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
         Header("Minecraft Pocket Edition")
         Title("Version manager")
         Text("Use Nexus for version sources, isolated game profiles, BedLoader mods, and launching the embedded Bedrock runtime.", color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
-        OutlinedButton(
-            onClick = {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LEGACY_APK_ARCHIVE_URL))) }
-                    .onFailure { importMessage = "Could not open the third-party APK archive." }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Default.History, null); Spacer(Modifier.width(7.dp)); Text("Browse Minecraft version archive")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*"))
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(6.dp)); Text("Import APK")
+            }
+            OutlinedButton(
+                onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LEGACY_APK_ARCHIVE_URL))) }
+                        .onFailure { importMessage = "Could not open the third-party APK archive." }
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Default.History, null); Spacer(Modifier.width(6.dp)); Text("Version archive")
+            }
         }
         Text(
             "Third-party archive; Nexus cannot certify its files. Import inside Nexus Bedrock Client to check the APK signing certificate against your installed Play Store Minecraft copy. Builds before 1.21.80 are experimental.",
@@ -477,7 +528,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                     )
                 }
             }
-            Text("Live version links are loaded from APKSum when online. Open a version page, download its APK, then use Import to Nexus. Availability, signatures, architecture, and runtime compatibility vary by build.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("Tap Install version to download into Nexus storage and create an isolated runtime profile. Use the single Import APK option for builds that are missing from this catalogue. Provider availability and compatibility vary by build.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
 
         entries.forEach { entry ->
@@ -492,30 +543,30 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                     }
                     Text(entry.note.uppercase(), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(entry.downloadUrl))) }
-                                .onFailure { importMessage = "Could not open the version download page. Try the archive index instead." }
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Surface2)
-                    ) {
-                        Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(5.dp)); Text("Get APK")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*"))
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(11.dp)
-                    ) {
-                        Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(5.dp)); Text("Import to Nexus")
+                Button(
+                    onClick = { installVersion(entry) },
+                    enabled = downloadingVersion == null,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(11.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Red)
+                ) {
+                    if (downloadingVersion == entry.version) {
+                        CircularProgressIndicator(
+                            progress = { downloadProgress / 100f },
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (downloadProgress > 0) "Downloading… $downloadProgress%" else "Resolving download…")
+                    } else {
+                        Icon(Icons.Default.Download, null)
+                        Spacer(Modifier.width(7.dp))
+                        Text("Install version")
                     }
                 }
                 Text(
-                    "Import this same Minecraft version more than once in Nexus Bedrock Client. Give each copy a different unique profile ID, such as survival_26_60 and testing_26_60. Each profile has separate worlds, settings, and mods.",
+                    "Downloads into Nexus's private storage and opens the runtime's isolated-profile importer. The APK is not installed through Android's package installer.",
                     color = Muted, fontSize = 11.sp, lineHeight = 16.sp
                 )
             }
@@ -538,7 +589,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
             TextButton(onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_RELEASE_NOTES_URL))) }
             }) { Text("View official Minecraft release notes") }
-            Text("The Bedrock Client validates imported APK signing certificates against the installed Play Store copy where applicable. APK and APKS imports are supported; XAPK bundles are not.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+            Text("The embedded LeviLaunchroid runtime imports and extracts APKs into internal version profiles and loads compatible native libraries without installing each game version through Android. It checks signer lineage against the installed Play Store copy where applicable; XAPK bundles are not supported.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
         }
     }
 }
