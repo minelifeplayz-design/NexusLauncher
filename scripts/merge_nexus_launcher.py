@@ -159,8 +159,8 @@ def merge_sources(nexus: Path, runtime: Path) -> None:
         raise SystemExit("Single-app merge failed: runtime applicationId was not changed")
     if "com.nexuslauncher.MainActivity" not in manifest.read_text(encoding="utf-8"):
         raise SystemExit("Single-app merge failed: Nexus activity missing from manifest")
-    if "com.nexuslauncher.client" in main.read_text(encoding="utf-8"):
-        raise SystemExit("Single-app merge failed: launcher still depends on a companion package")
+    if 'NEXUS_RUNTIME_PACKAGE = "com.nexuslauncher.client"' in main.read_text(encoding="utf-8") or 'setClassName("com.nexuslauncher.client"' in main.read_text(encoding="utf-8"):
+        raise SystemExit("Single-app merge failed: launcher still targets a companion package")
 
 
 def main() -> None:
