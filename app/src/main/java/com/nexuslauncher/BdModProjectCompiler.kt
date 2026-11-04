@@ -200,7 +200,8 @@ void main() {
         val root = projectRoot.canonicalFile
         require(root.isDirectory) { "Choose a project folder." }
         val manifest = validateManifest(File(root, PROJECT_INDEX))
-        val files = collectProjectFiles(root)
+        val nativePaths = validateNativeModuleManifest(root, manifest)
+        val files = collectProjectFiles(root, nativePaths)
         validateDataJsonFiles(root, files)
         validateRenderingEffects(root, files)
         val totalBytes = files.sumOf { it.length() }
