@@ -54,6 +54,8 @@ private val Red = Color(0xFFE54857)
 private val Muted = Color(0xFF9B9DA6)
 private const val MINECRAFT_PACKAGE = "com.mojang.minecraftpe"
 private const val NEXUS_RUNTIME_PACKAGE = "com.nexuslauncher.client"
+private const val NEXUS_IMPORT_ACTION = "com.nexuslauncher.client.IMPORT_MINECRAFT_APK"
+private const val NEXUS_RUNTIME_MAIN_ACTIVITY = "org.levimc.launcher.ui.activities.MainActivity"
 private const val LEGACY_APK_ARCHIVE_URL = "https://www.apksum.com/app/minecraft/com.mojang.minecraftpe"
 
 class MainActivity : ComponentActivity() {
@@ -179,7 +181,7 @@ private fun HomeScreen(
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface1).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("CURRENT INSTALLATION", color = Muted, fontSize = 10.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.Bold)
             Text("Version manager", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("Import a Minecraft APK and let Android handle installation.", color = Muted, fontSize = 12.sp)
+            Text("Import Minecraft builds into named, isolated game profiles. The Bedrock Client handles the game files and launch process.", color = Muted, fontSize = 12.sp)
             Button(onClick = versions, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
                 Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Manage versions", fontWeight = FontWeight.Bold)
             }
@@ -257,62 +259,6 @@ private fun getDisplayName(context: Context, uri: Uri): String {
     }.getOrNull() ?: uri.lastPathSegment ?: "selected-file"
 }
 
-private const val MAX_IMPORTED_APK_BYTES = 500L * 1024L * 1024L
-
-/**
- * Hands an imported APK to Android's package installer. Nexus never attempts to
- * execute an APK from its private files directory.
- */
-private fun installImportedApk(context: Context, version: String): String {
-    val source = java.io.File(context.filesDir, "instances/$version/base.apk")
-    require(source.isFile && source.length() > 0L) { "No imported APK exists for Minecraft $version." }
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-        !context.packageManager.canRequestPackageInstalls()
-    ) {
-        val settingsIntent = Intent(
-            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            Uri.parse("package:${context.packageName}")
-        )
-        context.startActivity(settingsIntent)
-        return "Allow Nexus to install apps on the next screen, return here, then tap Install APK again."
-    }
-
-    val installDirectory = java.io.File(context.cacheDir, "apk-installs")
-    check(installDirectory.exists() || installDirectory.mkdirs()) {
-        "Could not prepare the Android installer handoff."
-    }
-    val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
-    val installerCopy = java.io.File(installDirectory, "minecraft-$safeVersion.apk")
-    source.inputStream().use { input ->
-        installerCopy.outputStream().use { output ->
-            val buffer = ByteArray(64 * 1024)
-            var total = 0L
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                total += count
-                require(total <= MAX_IMPORTED_APK_BYTES) { "APK exceeds the 500 MB safety limit." }
-                output.write(buffer, 0, count)
-            }
-        }
-    }
-
-    val contentUri = FileProvider.getUriForFile(
-        context,
-        "${context.packageName}.fileprovider",
-        installerCopy
-    )
-    val installIntent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(contentUri, "application/vnd.android.package-archive")
-        clipData = ClipData.newUri(context.contentResolver, "Minecraft APK", contentUri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(installIntent)
-    return "Android's package installer has opened. Review the package and confirm installation there. Installing the same package may replace/update the existing Minecraft app; it does not create a second side-by-side copy."
-}
-
-
 private data class BedrockVersionEntry(
     val version: String,
     val channel: String,
@@ -361,104 +307,37 @@ private val bedrockVersionCatalogue = listOf(
 private const val VERSION_ARCHIVE_URL = "https://play.google.com/store/apps/details?id=com.mojang.minecraftpe"
 private const val OFFICIAL_RELEASE_NOTES_URL = "https://feedback.minecraft.net/hc/en-us/sections/360001186971"
 
-private fun sha256Of(file: java.io.File): String {
-    val digest = java.security.MessageDigest.getInstance("SHA-256")
-    file.inputStream().use { input ->
-        val buffer = ByteArray(64 * 1024)
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            digest.update(buffer, 0, count)
-        }
-    }
-    return digest.digest().joinToString("") { "%02x".format(it) }
-}
 
 @Composable
 private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
     val context = LocalContext.current
     var settingsVersion by remember { mutableStateOf<String?>(null) }
-    val preferences = remember { context.getSharedPreferences("nexus_version_settings", Context.MODE_PRIVATE) }
-    var installedVersion by remember { mutableStateOf(getInstalledMinecraftVersion(context)) }
+        var installedVersion by remember { mutableStateOf(getInstalledMinecraftVersion(context)) }
     var channel by remember { mutableStateOf("Release") }
     var selectedVersion by remember { mutableStateOf(bedrockVersionCatalogue.first()) }
     var importMessage by remember { mutableStateOf<String?>(null) }
-    var importing by remember { mutableStateOf(false) }
     var launchInfo by remember { mutableStateOf<String?>(null) }
-    var importedVersions by remember {
-        mutableStateOf(
-            bedrockVersionCatalogue.mapNotNull { entry ->
-                val file = java.io.File(context.filesDir, "instances/${entry.version}/base.apk")
-                if (file.exists()) entry.version else null
-            }.toSet()
-        )
-    }
-    val scope = rememberCoroutineScope()
-
-    var bedLoaderEnabled by remember(installedVersion) {
-        mutableStateOf(installedVersion?.let { preferences.getBoolean("bed_loader_$it", false) } ?: false)
-    }
 
     val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val target = selectedVersion
-            importing = true
-            importMessage = "Copying APK into Nexus private storage…"
-            scope.launch {
-                val result = runCatching {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        val displayName = getDisplayName(context, uri)
-                        require(displayName.endsWith(".apk", ignoreCase = true)) {
-                            "Select one .apk file. Split APK bundles and XAPK files are not supported yet."
-                        }
-                        val directory = java.io.File(context.filesDir, "instances/${target.version}")
-                        check(directory.exists() || directory.mkdirs()) { "Could not create the version folder." }
-                        val temporary = java.io.File(directory, "base.apk.part")
-                        val destination = java.io.File(directory, "base.apk")
-                        try {
-                            val input = context.contentResolver.openInputStream(uri)
-                                ?: error("Android could not open the selected file.")
-                            input.use { source ->
-                                temporary.outputStream().use { output ->
-                                    val buffer = ByteArray(64 * 1024)
-                                    var total = 0L
-                                    while (true) {
-                                        val count = source.read(buffer)
-                                        if (count < 0) break
-                                        total += count
-                                        require(total <= MAX_IMPORTED_APK_BYTES) { "APK exceeds the 500 MB safety limit." }
-                                        output.write(buffer, 0, count)
-                                    }
-                                }
-                            }
-                            require(temporary.length() > 0L) { "The selected APK is empty." }
-                            val packageInfo = requireNotNull(
-                                context.packageManager.getPackageArchiveInfo(temporary.absolutePath, 0)
-                            ) { "Android could not read the APK manifest." }
-                            require(packageInfo.packageName == MINECRAFT_PACKAGE) {
-                                "That APK does not identify itself as Minecraft Bedrock (com.mojang.minecraftpe)."
-                            }
-                            if (destination.exists() && !destination.delete()) {
-                                error("Could not replace the previous APK copy.")
-                            }
-                            check(temporary.renameTo(destination)) {
-                                "Could not finalize the imported APK in this version profile."
-                            }
-                            val fingerprint = sha256Of(destination)
-                            Triple(destination.length(), fingerprint, packageInfo.versionName ?: target.version)
-                        } catch (error: Exception) {
-                            temporary.delete()
-                            throw error
-                        }
-                    }
+            runCatching {
+                val displayName = getDisplayName(context, uri)
+                require(displayName.endsWith(".apk", true) || displayName.endsWith(".apks", true)) {
+                    "Choose a Minecraft .apk or .apks package."
                 }
-                importing = false
-                result.onSuccess { (bytes, fingerprint, packageVersion) ->
-                    importedVersions = importedVersions + target.version
-                    importMessage = "Stored in profile ${target.version}. APK manifest reports version $packageVersion · ${bytes / (1024 * 1024)} MB · SHA-256 ${fingerprint.take(16)}…"
-                }.onFailure { error ->
-                    importMessage = "Import failed: ${error.message ?: "unknown error"}"
+                val importIntent = Intent(NEXUS_IMPORT_ACTION).apply {
+                    setClassName(NEXUS_RUNTIME_PACKAGE, NEXUS_RUNTIME_MAIN_ACTIVITY)
+                    setDataAndType(
+                        uri,
+                        if (displayName.endsWith(".apks", true)) "application/octet-stream"
+                        else "application/vnd.android.package-archive"
+                    )
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
+                context.startActivity(importIntent)
+                importMessage = "Sent $displayName to Nexus Bedrock Client. In the client, choose a unique instance ID. Import the same build again with a different ID to keep another isolated copy."
+            }.onFailure { error ->
+                importMessage = "Could not open the Bedrock Client import flow: ${error.message ?: "unknown error"}. Check that the client APK is installed."
             }
         }
     }
@@ -514,20 +393,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                     }) { Icon(Icons.Default.PlayArrow, null); Text("Launch") }
                 }
                 HorizontalDivider(color = Surface2)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Bed Loader for this system version", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text(if (bedLoaderEnabled) "Selected for this version" else "Traditional add-on mode selected", color = Muted, fontSize = 11.sp)
-                    }
-                    Switch(
-                        checked = bedLoaderEnabled,
-                        onCheckedChange = { enabled ->
-                            bedLoaderEnabled = enabled
-                            preferences.edit().putBoolean("bed_loader_$installedVersion", enabled).apply()
-                        },
-                        colors = SwitchDefaults.colors(checkedTrackColor = Red)
-                    )
-                }
+                Text("This system-installed copy is separate from Nexus managed profiles. Use Nexus Bedrock Client for named instances, isolated worlds, settings, and native mod loading.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             } else {
                 Text("No system installation detected", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text("Nexus can still hold imported APK files in its own private storage.", color = Muted, fontSize = 12.sp)
