@@ -147,6 +147,18 @@ def merge_sources(nexus: Path, runtime: Path) -> None:
         code = code.replace(old_launch, new_launch, 1)
     code = code.replace("Nexus Bedrock Client", "Nexus Bedrock runtime")
     code = code.replace("Bedrock Client", "Bedrock runtime")
+
+    # The upstream splash activity normally performs these startup tasks. Nexus
+    # becomes the launcher activity, so preserve its storage and signature-rule
+    # initialization directly in the Nexus activity.
+    startup_anchor = "        super.onCreate(savedInstanceState)\\n        setContent"
+    startup_replacement = """        super.onCreate(savedInstanceState)
+        Thread { runCatching { org.levimc.launcher.util.LauncherStorage.ensureNoMedia(applicationContext) } }.start()
+        runCatching { org.levimc.launcher.preloader.PreloaderSignatureRulesManager.refreshOnLauncherStart(applicationContext) }
+        setContent"""
+    if code.count(startup_anchor) != 1:
+        raise SystemExit("Single-app merge failed: could not add runtime startup initialization")
+    code = code.replace(startup_anchor, startup_replacement, 1)
     main.write_text(code, encoding="utf-8")
 
     workspace = kotlin_target / "VersionWorkspace.kt"
