@@ -205,17 +205,17 @@ def patch_external_apk_import(runtime: Path) -> None:
             android:configChanges="fontScale|density|smallestScreenSize|screenSize|uiMode|screenLayout|orientation|navigation|keyboardHidden|keyboard|touchscreen|locale|mnc|mcc"
             tools:ignore="DiscouragedApi">
             <intent-filter>
-                <action android:name="com.nexuslauncher.client.IMPORT_MINECRAFT_APK" />
-                <action android:name="com.nexuslauncher.client.IMPORT_BDMOD" />
+                <action android:name="com.nexuslauncher.IMPORT_MINECRAFT_APK" />
+                <action android:name="com.nexuslauncher.IMPORT_BDMOD" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
             </intent-filter>
             <intent-filter>
-                <action android:name="com.nexuslauncher.client.APPLY_OPTIMIZATION_PROFILE" />
+                <action android:name="com.nexuslauncher.APPLY_OPTIMIZATION_PROFILE" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>'''
-    replace_once(manifest, old_activity, new_activity, "Nexus companion APK import intent")
+    replace_once(manifest, old_activity, new_activity, "Nexus internal APK import intent")
 
     main_activity = runtime / "app/src/main/java/org/levimc/launcher/ui/activities/MainActivity.java"
     source = main_activity.read_text(encoding="utf-8")
@@ -251,7 +251,7 @@ def patch_external_apk_import(runtime: Path) -> None:
         Intent incoming = getIntent();
         if (incoming == null) return;
         String action = incoming.getAction();
-        if ("com.nexuslauncher.client.IMPORT_MINECRAFT_APK".equals(action)) {
+        if ("com.nexuslauncher.IMPORT_MINECRAFT_APK".equals(action)) {
             if (incoming.getData() == null) {
                 Toast.makeText(this, "The Nexus import request did not include an APK file.", Toast.LENGTH_LONG).show();
             } else if (apkImportManager != null) {
@@ -259,9 +259,9 @@ def patch_external_apk_import(runtime: Path) -> None:
                 // with another ID creates a second independent game profile.
                 apkImportManager.handleApkImportResult(incoming);
             }
-        } else if ("com.nexuslauncher.client.IMPORT_BDMOD".equals(action)) {
+        } else if ("com.nexuslauncher.IMPORT_BDMOD".equals(action)) {
             handleNexusBdModImport(incoming.getData());
-        } else if ("com.nexuslauncher.client.APPLY_OPTIMIZATION_PROFILE".equals(action)) {
+        } else if ("com.nexuslauncher.APPLY_OPTIMIZATION_PROFILE".equals(action)) {
             handleNexusOptimizationProfile(incoming);
         } else {
             return;
@@ -289,7 +289,7 @@ def patch_external_apk_import(runtime: Path) -> None:
         }
         if (selected == null && versionManager != null) selected = versionManager.getSelectedVersion();
         if (selected == null) {
-            Toast.makeText(this, "Import a Minecraft profile into Nexus Bedrock Client first.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Import a Minecraft profile into Nexus runtime first.", Toast.LENGTH_LONG).show();
             return;
         }
         try {
