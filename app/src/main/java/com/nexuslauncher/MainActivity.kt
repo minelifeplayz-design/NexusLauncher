@@ -57,6 +57,7 @@ private const val NEXUS_RUNTIME_PACKAGE = "com.nexuslauncher.client"
 private const val NEXUS_IMPORT_ACTION = "com.nexuslauncher.client.IMPORT_MINECRAFT_APK"
 private const val NEXUS_BDMOD_IMPORT_ACTION = "com.nexuslauncher.client.IMPORT_BDMOD"
 private const val NEXUS_RUNTIME_MAIN_ACTIVITY = "org.levimc.launcher.ui.activities.MainActivity"
+private const val NEXUS_CLIENT_BUILDS_URL = "https://github.com/minelifeplayz-design/NexusLauncher/actions/workflows/android.yml?query=branch%3Afeature%2Fbedrock-runtime-integration"
 private const val LEGACY_APK_ARCHIVE_URL = "https://www.apksum.com/app/minecraft/com.mojang.minecraftpe"
 
 class MainActivity : ComponentActivity() {
@@ -94,11 +95,11 @@ private fun NexusApp() {
             runCatching { context.startActivity(intent) }
                 .onFailure { Toast.makeText(context, "Could not open the Nexus Bedrock Client.", Toast.LENGTH_LONG).show() }
         } else {
-            Toast.makeText(
-                context,
-                "Install the separate Nexus Bedrock Client APK to use managed Minecraft versions.",
-                Toast.LENGTH_LONG
-            ).show()
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(NEXUS_CLIENT_BUILDS_URL)))
+            }.onFailure {
+                Toast.makeText(context, "Open the NexusLauncher GitHub Actions page to download the Bedrock Client APK.", Toast.LENGTH_LONG).show()
+            }
         }
     }
     Scaffold(containerColor = Bg, bottomBar = {
@@ -193,10 +194,10 @@ private fun HomeScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = Red)
             ) {
                 Icon(Icons.Default.SportsEsports, null); Spacer(Modifier.width(8.dp))
-                Text(if (runtimeInstalled) "Open Nexus Bedrock Client" else "Install Bedrock Client APK", fontWeight = FontWeight.Bold)
+                Text(if (runtimeInstalled) "Open Nexus Bedrock Client" else "Get Bedrock Client APK", fontWeight = FontWeight.Bold)
             }
             if (!runtimeInstalled) {
-                Text("The Bedrock Client is a separate APK containing the real multi-version game runtime. Install it once, then open it here.", color = Muted, fontSize = 11.sp)
+                Text("Download the nexus-bedrock-client-debug-apk artifact from the latest successful GitHub Actions run, install it, then return here. The client hosts the real game runtime and named profiles.", color = Muted, fontSize = 11.sp)
             }
             if (minecraftInstalled) {
                 OutlinedButton(
