@@ -47,6 +47,7 @@ object BdModPackage {
             require(entries.size <= MAX_ENTRIES) { "Package contains too many files." }
             var expandedBytes = 0L
             val names = mutableSetOf<String>()
+            val nativeBinaryPaths = linkedSetOf<String>()
             entries.forEach { entry ->
                 val normalized = normalizeEntryName(entry)
                 if (normalized.isNotEmpty()) require(names.add(normalized)) { "Duplicate archive path: $normalized." }
@@ -60,10 +61,17 @@ object BdModPackage {
                         require(expandedBytes <= MAX_EXPANDED_BYTES) { "Expanded package exceeds 256 MB." }
                     }
                     val lower = normalized.lowercase()
-                    require(!lower.endsWith(".apk") && !lower.endsWith(".dex") &&
-                        !lower.endsWith(".so") && !lower.endsWith(".dll") &&
-                        !lower.endsWith(".dylib") && !lower.endsWith(".exe")) {
-                        "Native executable files are not allowed in ordinary BDMod packages."
+                    val isNativeLibrary = lower.endsWith(".so") &&
+                        normalized.startsWith("native/") &&
+                        normalized.split('/').size >= 3
+                    if (isNativeLibrary) {
+                        nativeBinaryPaths += normalized
+                    } else {
+                        require(!lower.endsWith(".apk") && !lower.endsWith(".dex") &&
+                            !lower.endsWith(".so") && !lower.endsWith(".dll") &&
+                            !lower.endsWith(".dylib") && !lower.endsWith(".exe")) {
+                            "Executable files are only allowed as declared native/<abi>/*.so modules."
+                        }
                     }
                 }
             }
@@ -126,6 +134,43 @@ object BdModPackage {
                 require(capability.matches(Regex("[a-z][a-z0-9._-]{0,63}"))) { "Invalid capability ID." }
                 capability
             }.distinct()
+
+            val native = root.optJSONObject("native")
+            if (nativeBinaryPaths.isNotEmpty() || "native.code" in capabilities) {
+                require("native.code" in capabilities) {
+                    "Native modules require the explicit native.code capability."
+                }
+                require(native != null) { "Native binaries require a native.entries declaration." }
+                val declaredEntries = native.getJSONObject("entries")
+                require(declaredEntries.length() in 1..4) { "Declare between one and four native ABI entries." }
+                val supportedAbis = setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+                val declaredPaths = linkedSetOf<String>()
+                val keys = declaredEntries.keys()
+                while (keys.hasNext()) {
+                    val abi = keys.next()
+                    require(abi in supportedAbis) { "Unsupported native ABI: $abi." }
+                    val nativePath = normalizeRelativePath(declaredEntries.getString(abi))
+                    require(nativePath.startsWith("native/$abi/") && nativePath.endsWith(".so")) {
+                        "Native entry for $abi must be a .so file under native/$abi/."
+                    }
+                    require(nativePath in nativeBinaryPaths) {
+                        "Declared native library is missing from the package: $nativePath."
+                    }
+                    require(declaredPaths.add(nativePath)) { "A native library cannot be mapped to more than one ABI." }
+                }
+                require(declaredPaths == nativeBinaryPaths) {
+                    "Every native .so must be declared exactly once in nexus.json."
+                }
+                val minecraftVersions = native.optJSONArray("minecraftVersions") ?: JSONArray()
+                require(minecraftVersions.length() <= 64) { "Too many native Minecraft compatibility patterns." }
+                for (i in 0 until minecraftVersions.length()) {
+                    val pattern = minecraftVersions.getString(i)
+                    require(pattern.isNotBlank() && pattern.length <= 64 &&
+                        pattern.matches(Regex("[0-9xX*._+-]+"))) {
+                        "Invalid native Minecraft compatibility pattern."
+                    }
+                }
+            }
             return Descriptor(id, name, version, description, entrypoint, capabilities, entries.count { !it.isDirectory }, dimensionIds)
         }
     }
