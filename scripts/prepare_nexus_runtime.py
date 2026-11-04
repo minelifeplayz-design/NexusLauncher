@@ -183,6 +183,89 @@ def allow_experimental_legacy_versions(runtime: Path) -> None:
     launcher.write_text(content.replace(old, new, 1), encoding="utf-8")
 
 
+def patch_external_apk_import(runtime: Path) -> None:
+    """Accept an APK/APKS URI from the Nexus companion and route it through the
+    Bedrock client's own profile importer. The importer assigns a unique profile
+    directory, so the same game build can be installed more than once.
+    """
+    manifest = runtime / "app/src/main/AndroidManifest.xml"
+    content = manifest.read_text(encoding="utf-8")
+    old_activity = '''        <activity
+            android:name="org.levimc.launcher.ui.activities.MainActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/MainActivityTheme"
+            android:configChanges="fontScale|density|smallestScreenSize|screenSize|uiMode|screenLayout|orientation|navigation|keyboardHidden|keyboard|touchscreen|locale|mnc|mcc"
+            tools:ignore="DiscouragedApi" />'''
+    new_activity = '''        <activity
+            android:name="org.levimc.launcher.ui.activities.MainActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/MainActivityTheme"
+            android:configChanges="fontScale|density|smallestScreenSize|screenSize|uiMode|screenLayout|orientation|navigation|keyboardHidden|keyboard|touchscreen|locale|mnc|mcc"
+            tools:ignore="DiscouragedApi">
+            <intent-filter>
+                <action android:name="com.nexuslauncher.client.IMPORT_MINECRAFT_APK" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+            </intent-filter>
+        </activity>'''
+    replace_once(manifest, old_activity, new_activity, "Nexus companion APK import intent")
+
+    main_activity = runtime / "app/src/main/java/org/levimc/launcher/ui/activities/MainActivity.java"
+    source = main_activity.read_text(encoding="utf-8")
+    old_ready = '''    private void onVersionManagerReady() {
+        if (versionManager == null || binding == null) return;
+        fileHandler = new FileHandler(this, viewModel, versionManager);
+        binding.launchButton.setEnabled(true);
+        if (!handleInstanceShortcutLaunch()) {
+            setTextMinecraftVersion();
+            updateViewModelVersion();
+            repairNeededVersions();
+            handleVersionDependentIntent();
+        }
+        refreshContentCounts();
+    }'''
+    new_ready = '''    private void onVersionManagerReady() {
+        if (versionManager == null || binding == null) return;
+        fileHandler = new FileHandler(this, viewModel, versionManager);
+        binding.launchButton.setEnabled(true);
+        if (!handleInstanceShortcutLaunch()) {
+            setTextMinecraftVersion();
+            updateViewModelVersion();
+            repairNeededVersions();
+            handleVersionDependentIntent();
+        }
+        refreshContentCounts();
+        handleNexusImportIntent();
+    }
+
+    private void handleNexusImportIntent() {
+        Intent incoming = getIntent();
+        if (incoming == null || !"com.nexuslauncher.client.IMPORT_MINECRAFT_APK".equals(incoming.getAction())) {
+            return;
+        }
+        if (incoming.getData() == null) {
+            Toast.makeText(this, "The Nexus import request did not include an APK file.", Toast.LENGTH_LONG).show();
+        } else if (apkImportManager != null) {
+            // ApkImportManager validates the APK/APKS and asks for a unique instance ID.
+            // Its installer stores each instance under a separate private version directory.
+            apkImportManager.handleApkImportResult(incoming);
+        }
+        incoming.setAction(null);
+        incoming.setData(null);
+        setIntent(incoming);
+    }'''
+    replace_once(main_activity, old_ready, new_ready, "Nexus APK import dispatch")
+    old_new_intent = '''        setIntent(intent);
+        handleVersionDependentIntent();'''
+    new_new_intent = '''        setIntent(intent);
+        handleNexusImportIntent();
+        handleVersionDependentIntent();'''
+    replace_once(main_activity, old_new_intent, new_new_intent, "Nexus APK import onNewIntent")
+    main_activity.write_text(source, encoding="utf-8")
+
+
 def prepare_branding(runtime: Path, nexus_repo: Path) -> None:
     gradle = runtime / "app/build.gradle"
     replace_once(
@@ -210,6 +293,8 @@ def prepare_branding(runtime: Path, nexus_repo: Path) -> None:
     new_updater = '''        // Nexus builds are updated through the Nexus release channel.
         // Do not direct users to the upstream app's installer/update feed.'''
     replace_once(main_activity, old_updater, new_updater, "disable upstream self-updater")
+
+    patch_external_apk_import(runtime)
 
     resource_root = runtime / "app/src/main/res"
     nexus_resource_root = nexus_repo / "app/src/main/res"
