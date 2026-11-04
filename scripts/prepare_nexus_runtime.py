@@ -206,6 +206,7 @@ def patch_external_apk_import(runtime: Path) -> None:
             tools:ignore="DiscouragedApi">
             <intent-filter>
                 <action android:name="com.nexuslauncher.client.IMPORT_MINECRAFT_APK" />
+                <action android:name="com.nexuslauncher.client.IMPORT_BDMOD" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
             </intent-filter>
@@ -242,19 +243,54 @@ def patch_external_apk_import(runtime: Path) -> None:
 
     private void handleNexusImportIntent() {
         Intent incoming = getIntent();
-        if (incoming == null || !"com.nexuslauncher.client.IMPORT_MINECRAFT_APK".equals(incoming.getAction())) {
+        if (incoming == null) return;
+        String action = incoming.getAction();
+        if ("com.nexuslauncher.client.IMPORT_MINECRAFT_APK".equals(action)) {
+            if (incoming.getData() == null) {
+                Toast.makeText(this, "The Nexus import request did not include an APK file.", Toast.LENGTH_LONG).show();
+            } else if (apkImportManager != null) {
+                // Ask the user to assign a unique profile ID. Re-importing the same build
+                // with another ID creates a second independent game profile.
+                apkImportManager.handleApkImportResult(incoming);
+            }
+        } else if ("com.nexuslauncher.client.IMPORT_BDMOD".equals(action)) {
+            handleNexusBdModImport(incoming.getData());
+        } else {
             return;
-        }
-        if (incoming.getData() == null) {
-            Toast.makeText(this, "The Nexus import request did not include an APK file.", Toast.LENGTH_LONG).show();
-        } else if (apkImportManager != null) {
-            // ApkImportManager validates the APK/APKS and asks for a unique instance ID.
-            // Its installer stores each instance under a separate private version directory.
-            apkImportManager.handleApkImportResult(incoming);
         }
         incoming.setAction(null);
         incoming.setData(null);
         setIntent(incoming);
+    }
+
+    private void handleNexusBdModImport(android.net.Uri uri) {
+        if (uri == null) {
+            Toast.makeText(this, "The Nexus mod import request did not include a BDMod file.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        org.levimc.launcher.core.versions.GameVersion selected =
+                versionManager != null ? versionManager.getSelectedVersion() : null;
+        if (selected == null || selected.modsDir == null) {
+            Toast.makeText(this, "Select or import a Minecraft profile before installing a gameplay mod.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Install native BDMod?")
+                .setMessage("This package contains executable native code. It can run inside Minecraft with the permissions of the game process. Only install modules from developers you trust. The module will be installed into the selected profile and loaded the next time you launch it.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Install")((dialog, which) -> {
+                    new Thread(() -> {
+                        try {
+                            String result = org.levimc.launcher.core.mods.NexusBdModImporter.install(
+                                    getApplicationContext(), uri, selected);
+                            runOnUiThread(() -> Toast.makeText(this, result, Toast.LENGTH_LONG).show());
+                        } catch (Exception error) {
+                            String message = error.getMessage() != null ? error.getMessage() : error.getClass().getSimpleName();
+                            runOnUiThread(() -> Toast.makeText(this, "BDMod install failed: " + message, Toast.LENGTH_LONG).show());
+                        }
+                    }, "nexus-bdmod-install").start();
+                })
+                .show();
     }'''
     replace_once(main_activity, old_ready, new_ready, "Nexus APK import dispatch")
     old_new_intent = '''        setIntent(intent);
@@ -262,7 +298,220 @@ def patch_external_apk_import(runtime: Path) -> None:
     new_new_intent = '''        setIntent(intent);
         handleNexusImportIntent();
         handleVersionDependentIntent();'''
-    replace_once(main_activity, old_new_intent, new_new_intent, "Nexus APK import onNewIntent")
+    replace_once(main_activity, old_new_intent, new_new_intent, "Nexus APK/BDMod import onNewIntent")
+
+    importer = runtime / "app/src/main/java/org/levimc/launcher/core/mods/NexusBdModImporter.kt"
+    importer.parent.mkdir(parents=True, exist_ok=True)
+    importer.write_text(r"""package org.levimc.launcher.core.mods
+
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import org.json.JSONArray
+import org.json.JSONObject
+import org.levimc.launcher.core.versions.GameVersion
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import java.util.zip.ZipFile
+
+/**
+ * Imports the executable native part of one unified Nexus BDMod into the selected
+ * LeviLaunchroid profile. It deliberately does not claim that JSON or JavaScript
+ * declarations are live game features. A native module must target the pinned
+ * LeviLamina Android loader ABI and the selected Minecraft version.
+ */
+object NexusBdModImporter {
+    private const val MAX_ARCHIVE_BYTES = 128L * 1024L * 1024L
+    private const val MAX_EXPANDED_BYTES = 256L * 1024L * 1024L
+    private const val MAX_NATIVE_BYTES = 64L * 1024L * 1024L
+    private const val MAX_ENTRIES = 4096
+
+    @JvmStatic
+    @Throws(IOException::class)
+    fun install(context: Context, uri: Uri, version: GameVersion): String {
+        val modsDirectory = version.modsDir
+            ?: throw IllegalArgumentException("The selected Minecraft profile has no mod directory.")
+        check(modsDirectory.isDirectory || modsDirectory.mkdirs()) {
+            "Could not create the selected profile's mods directory."
+        }
+        val archive = File.createTempFile("nexus-bdmod-", ".bdmod", context.cacheDir)
+        try {
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw IOException("Android could not read the selected BDMod.")
+            input.use { source ->
+                archive.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_ARCHIVE_BYTES) { "BDMod exceeds the 128 MB archive limit." }
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            require(archive.length() > 0L) { "The selected BDMod is empty." }
+            return installArchive(context, archive, modsDirectory, version)
+        } finally {
+            archive.delete()
+        }
+    }
+
+    private fun installArchive(
+        context: Context,
+        archive: File,
+        modsDirectory: File,
+        version: GameVersion
+    ): String {
+        ZipFile(archive).use { zip ->
+            val entries = zip.entries().asSequence().toList()
+            require(entries.size in 1..MAX_ENTRIES) { "BDMod has too many archive entries." }
+            val names = linkedSetOf<String>()
+            val nativePaths = linkedSetOf<String>()
+            var expanded = 0L
+            entries.forEach { entry ->
+                val name = normalize(entry.name)
+                if (name.isEmpty()) return@forEach
+                require(names.add(name)) { "BDMod contains a duplicate path: " + name }
+                if (!entry.isDirectory) {
+                    if (entry.size >= 0) {
+                        expanded += entry.size
+                        require(expanded <= MAX_EXPANDED_BYTES) { "BDMod exceeds the expanded-size limit." }
+                    }
+                    val lower = name.lowercase()
+                    if (lower.endsWith(".so")) {
+                        require(name.startsWith("native/") && name.split('/').size >= 3) {
+                            "Native libraries must be under native/<abi>/."
+                        }
+                        nativePaths += name
+                    } else {
+                        require(!lower.endsWith(".apk") && !lower.endsWith(".dex") &&
+                            !lower.endsWith(".dll") && !lower.endsWith(".dylib") &&
+                            !lower.endsWith(".exe")) {
+                            "Unexpected executable file in BDMod: " + name
+                        }
+                    }
+                }
+            }
+
+            val indexEntry = zip.getEntry("nexus.json")
+                ?: throw IllegalArgumentException("BDMod is missing nexus.json.")
+            require(indexEntry.size in 2..(256L * 1024L)) { "BDMod nexus.json is empty or too large." }
+            val manifest = JSONObject(zip.getInputStream(indexEntry).bufferedReader(Charsets.UTF_8).use { it.readText() })
+            require(manifest.optInt("formatVersion", -1) == 1) { "Unsupported BDMod format version." }
+            val id = manifest.optString("id", "")
+            require(id.matches(Regex("[a-z0-9][a-z0-9._-]{1,63}"))) { "Invalid BDMod ID." }
+            val name = manifest.optString("name", "").trim()
+            require(name.isNotEmpty() && name.length <= 100) { "Invalid BDMod name." }
+            val packageVersion = manifest.optString("version", "").trim()
+            require(packageVersion.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?"))) {
+                "BDMod version must use semantic versioning."
+            }
+            val capabilities = manifest.optJSONArray("capabilities") ?: JSONArray()
+            val hasNativePermission = (0 until capabilities.length()).any { capabilities.optString(it) == "native.code" }
+            require(hasNativePermission) {
+                "This package does not explicitly request the native.code capability."
+            }
+
+            val native = manifest.optJSONObject("native")
+                ?: throw IllegalArgumentException("This BDMod has no compiled native module. Script/data-only mods cannot yet change live gameplay.")
+            val abiEntries = native.optJSONObject("entries")
+                ?: throw IllegalArgumentException("native.entries must map device ABIs to .so paths.")
+            val declaredPaths = linkedSetOf<String>()
+            val declaredAbis = mutableListOf<String>()
+            val keys = abiEntries.keys()
+            while (keys.hasNext()) {
+                val abi = keys.next()
+                require(abi in setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")) { "Unsupported ABI: " + abi }
+                val path = normalize(abiEntries.getString(abi))
+                require(path.startsWith("native/" + abi + "/") && path.endsWith(".so")) {
+                    "Native entry for " + abi + " must point inside native/" + abi + "/."
+                }
+                require(path in nativePaths) { "Declared native module is missing: " + path }
+                require(declaredPaths.add(path)) { "A native library cannot be reused for multiple ABIs." }
+                declaredAbis += abi
+            }
+            require(declaredPaths == nativePaths) { "Every native .so must be declared exactly once in nexus.json." }
+            val activeAbi = Build.SUPPORTED_ABIS.firstOrNull { it in declaredAbis }
+                ?: throw IllegalArgumentException("This BDMod has no native build for this device. Available: " + declaredAbis.joinToString())
+            val entryPath = abiEntries.getString(activeAbi)
+            val libraryEntry = zip.getEntry(entryPath)
+                ?: throw IllegalArgumentException("Native module file is missing.")
+            require(!libraryEntry.isDirectory && libraryEntry.size in 1..MAX_NATIVE_BYTES) {
+                "Native module is empty or exceeds the 64 MB limit."
+            }
+
+            val minecraftVersions = native.optJSONArray("minecraftVersions") ?: JSONArray()
+            require(minecraftVersions.length() <= 64) { "Too many Minecraft compatibility patterns." }
+            for (i in 0 until minecraftVersions.length()) {
+                val pattern = minecraftVersions.getString(i)
+                require(pattern.isNotBlank() && pattern.length <= 64 &&
+                    pattern.matches(Regex("[0-9xX*._+-]+"))) {
+                    "Invalid Minecraft compatibility pattern."
+                }
+            }
+
+            val finalDirectory = File(modsDirectory, id).canonicalFile
+            val modsRoot = modsDirectory.canonicalFile
+            require(finalDirectory.path.startsWith(modsRoot.path + File.separator)) { "Unsafe mod installation path." }
+            require(!finalDirectory.exists()) {
+                "A mod with ID '" + id + "' is already installed in this profile. Remove it before installing an update."
+            }
+            val staging = File(modsDirectory, ".nexus-" + id + "-" + UUID.randomUUID()).canonicalFile
+            check(staging.mkdirs()) { "Could not create native module staging directory." }
+            try {
+                val nativeTarget = File(staging, "module.so")
+                zip.getInputStream(libraryEntry).use { source ->
+                    nativeTarget.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var copied = 0L
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            copied += count
+                            require(copied <= MAX_NATIVE_BYTES) { "Native module exceeds 64 MB." }
+                            output.write(buffer, 0, count)
+                        }
+                        require(copied > 0L) { "Native module is empty." }
+                    }
+                }
+                val runtimeManifest = JSONObject()
+                    .put("type", "preload-native")
+                    .put("name", name)
+                    .put("version", packageVersion)
+                    .put("author", manifest.optString("author", "Nexus BDMod"))
+                    .put("description", manifest.optString("description", ""))
+                    .put("entry", "module.so")
+                    .put("minecraft_versions", minecraftVersions)
+                File(staging, "manifest.json").writeText(runtimeManifest.toString(2), Charsets.UTF_8)
+                check(staging.renameTo(finalDirectory)) { "Could not commit the native module install." }
+            } catch (error: Throwable) {
+                staging.deleteRecursively()
+                throw error
+            }
+
+            val manager = ModManager.getInstance()
+            manager.setCurrentVersion(version)
+            val discovered = manager.reloadMods()
+            require(discovered.any { it.id == id }) {
+                finalDirectory.deleteRecursively()
+                "The native module was written but the Bedrock mod manager did not recognize it."
+            }
+            return "Installed " + name + " (" + packageVersion + ") into profile '" +
+                version.directoryName + "' for " + activeAbi + ". It will load on the next game launch if its Minecraft version requirement matches."
+        }
+    }
+
+    private fun normalize(raw: String): String {
+        require(raw.isNotBlank() && !raw.startsWith("/") && !raw.contains('\\')) { "Unsafe BDMod path." }
+        val parts = raw.split('/').filter { it.isNotEmpty() }
+        require(parts.none { it == "." || it == ".." }) { "BDMod path traversal is not allowed." }
+        return parts.joinToString("/") + if (raw.endsWith("/") && parts.isNotEmpty()) "/" else ""
+    }
+}
+""", encoding="utf-8")
     main_activity.write_text(source, encoding="utf-8")
 
 
