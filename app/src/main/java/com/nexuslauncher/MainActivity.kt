@@ -379,16 +379,36 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
     var downloadingVersion by remember { mutableStateOf<String?>(null) }
     var downloadProgress by remember { mutableIntStateOf(0) }
 
-    fun importDownloadedApk(version: String, apk: File) {
+    fun importDownloadedApk(version: String, apk: File, isApks: Boolean = false) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
         val intent = Intent(NEXUS_IMPORT_ACTION).apply {
             setClassName(context.packageName, NEXUS_RUNTIME_MAIN_ACTIVITY)
-            setDataAndType(uri, "application/vnd.android.package-archive")
+            setDataAndType(uri, if (isApks) "application/octet-stream" else "application/vnd.android.package-archive")
             putExtra("nexusRequestedVersion", version)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         context.startActivity(intent)
-        importMessage = "Downloaded Minecraft $version into Nexus storage. Choose a profile name in the runtime importer; the APK was not installed as an Android app."
+        importMessage = "Minecraft $version is stored privately in Nexus. Choose a profile name in the runtime importer; it will not be installed as a separate Android app."
+    }
+
+    fun cloneInstalledMinecraft() {
+        val version = installedVersion ?: run {
+            importMessage = "No installed Minecraft copy was found to clone."
+            return
+        }
+        if (downloadingVersion != null) return
+        scope.launch {
+            downloadingVersion = "installed:$version"
+            importMessage = "Copying the installed Minecraft APK and split files into Nexus storage…"
+            try {
+                val bundle = InstalledMinecraftProfileSource.createPrivateApksBundle(context, version)
+                importDownloadedApk(version, bundle, isApks = true)
+            } catch (error: Exception) {
+                importMessage = "Could not clone installed Minecraft: ${error.message ?: "unknown error"}"
+            } finally {
+                downloadingVersion = null
+            }
+        }
     }
 
     fun installVersion(entry: BedrockVersionEntry) {
@@ -477,6 +497,23 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(Icons.Default.History, null); Spacer(Modifier.width(6.dp)); Text("Version archive")
+            }
+        }
+        if (installedVersion != null) {
+            OutlinedButton(
+                onClick = { cloneInstalledMinecraft() },
+                enabled = downloadingVersion == null,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (downloadingVersion == "installed:$installedVersion") {
+                    CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(7.dp))
+                    Text("Copying installed Minecraft…")
+                } else {
+                    Icon(Icons.Default.ContentCopy, null)
+                    Spacer(Modifier.width(7.dp))
+                    Text("Create isolated profile from installed Minecraft")
+                }
             }
         }
         Text(
