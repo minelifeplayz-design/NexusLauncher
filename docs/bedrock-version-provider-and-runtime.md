@@ -13,7 +13,7 @@ Nexus currently uses two sources for two different jobs:
 - Official Minecraft release notes are the reference for release naming and release history: https://feedback.minecraft.net/hc/en-us/sections/360001186971
 - APKSum is a third-party archive with Android APK version pages across recent and older release branches: https://www.apksum.com/app/minecraft/com.mojang.minecraftpe
 
-GetMCPE is not a Mojang/Microsoft distribution service. Nexus therefore opens the archive in the user's browser and does not re-host, proxy, or claim to authenticate its game files. A future direct-download adapter requires a stable documented endpoint and written permission or clear redistribution rights before Nexus automates downloads from that host.
+APKSum is not a Mojang/Microsoft distribution service. Nexus opens a version-specific archive page in the user's browser; it does not re-host the APK or claim that the third-party file is safe or publisher-authenticated. The current provider integration intentionally uses version pages rather than scraping undocumented binary endpoints.
 
 The app parses the APKSum archive page for version-specific download-page URLs when online and keeps a curated set of exact version pages as an offline fallback. These are **provider pages**, not guaranteed direct binary URLs; the user still downloads the file on the provider page and imports it into Nexus. Archive entries, device ABI, signer lineage, and runtime compatibility must be checked per build.
 
@@ -25,7 +25,7 @@ The Version Manager can copy a user-selected single APK into Nexus app-private s
 
 It checks that the package name is com.mojang.minecraftpe and calculates a SHA-256 fingerprint. The package-name check does not authenticate the publisher or prove license ownership. Split APK sets and XAPK/APKS bundles are not supported in this stage.
 
-The APK remains inside Nexus storage. This prototype does not install it over the system Minecraft app. It also does not yet launch the imported APK through the embedded runtime. The final single-app flow must keep the package inside Nexus-managed storage and use the runtime's supported extraction/native loading path; it must not launch a separate companion/client package.
+The APK is an input artifact, not an Android package installation. The merged runtime activity is targeted within the same Nexus application ID; it must not install over the user's system Minecraft app or depend on a second companion package. This path is implemented in the workflow but remains unverified until a manual build and device test pass.
 
 ## Runtime research candidate
 
