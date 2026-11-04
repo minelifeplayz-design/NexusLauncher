@@ -14,9 +14,9 @@ Nexus is intended to be a **single installed Android app and single APK** that c
 - Runtime engine tests for script events, Java interop denial, content metadata, dimensions and hook declarations.
 - Runtime-neutral mod event host with capability grants, deterministic event ordering, handler limits and per-mod failure isolation (game events still need wiring in the Bedrock adapter).
 - Unit tests for the mod event host and opt-in shader manifest validation.
-- Prototype support for importing a Minecraft APK into a version profile and assigning a unique profile ID to each managed instance. The current companion-to-client intent flow is transitional and does not yet meet the single-app target.
+- Single-APK merge pipeline: the manual Android workflow copies the Nexus Compose UI and BedLoader tools into the pinned Bedrock runtime project, changes the installed application ID to `com.nexuslauncher`, and keeps the runtime activity in the same APK. The merge has not yet been build- or device-verified.
 - Install explicitly permissioned, ABI-specific native `.bdmod` modules into a selected game profile; the client native loader loads compatible modules on the next launch.
-- The current development pipeline still contains separate launcher and Bedrock Client APK jobs. This is **not** the final architecture; those pieces must be merged into one installable Nexus app before the single-app requirement is met.
+- Live APKSum version catalogue with version-specific download pages plus a cached catalogue for offline use. Download pages are not direct binary URLs; the user downloads the APK from the provider page and then imports it into Nexus for signature checking.
 
 ## Modding documentation
 
