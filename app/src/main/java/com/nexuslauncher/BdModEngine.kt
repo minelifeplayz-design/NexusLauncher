@@ -192,7 +192,7 @@ class BdModEngine(
             dataRoot.walkTopDown().filter { it.isFile && it.extension.equals("json", true) }.forEach {
                 require(it.length() <= MAX_DATA_JSON_BYTES) { "Data JSON exceeds 256 KB: ${it.name}." }
                 runCatching { JSONObject(it.readText(Charsets.UTF_8)) }.getOrElse {
-                    throw IllegalArgumentException("Invalid data JSON: ${it.canonicalPath.removePrefix(root.canonicalPath + File.separator).replace(File.separatorChar, '/')}.", it)
+                    throw IllegalArgumentException("Invalid data JSON: ${it.absolutePath.removePrefix(root.absolutePath + File.separator).replace(File.separatorChar, '/')}.", it)
                 }
             }
         }
