@@ -462,7 +462,11 @@ object NexusBdModImporter {
             val staging = File(modsDirectory, ".nexus-" + id + "-" + UUID.randomUUID()).canonicalFile
             check(staging.mkdirs()) { "Could not create native module staging directory." }
             try {
-                val nativeTarget = File(staging, "module.so")
+                val nativeFileName = File(entryPath).name
+                require(nativeFileName.matches(Regex("[A-Za-z0-9_.-]{1,120}\\.so"))) {
+                    "Invalid native module filename."
+                }
+                val nativeTarget = File(staging, nativeFileName)
                 zip.getInputStream(libraryEntry).use { source ->
                     nativeTarget.outputStream().buffered().use { output ->
                         val buffer = ByteArray(64 * 1024)
@@ -515,7 +519,7 @@ object NexusBdModImporter {
                     .put("version", packageVersion)
                     .put("author", manifest.optString("author", "Nexus BDMod"))
                     .put("description", manifest.optString("description", ""))
-                    .put("entry", "module.so")
+                    .put("entry", nativeTarget.name)
                     .put("minecraft_versions", minecraftVersions)
                 File(staging, "manifest.json").writeText(runtimeManifest.toString(2), Charsets.UTF_8)
                 check(staging.renameTo(finalDirectory)) { "Could not commit the native module install." }
