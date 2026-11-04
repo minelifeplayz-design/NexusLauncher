@@ -278,7 +278,7 @@ def patch_external_apk_import(runtime: Path) -> None:
                 .setTitle("Install native BDMod?")
                 .setMessage("This package contains executable native code. It can run inside Minecraft with the permissions of the game process. Only install modules from developers you trust. The module will be installed into the selected profile and loaded the next time you launch it.")
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Install")((dialog, which) -> {
+                .setPositiveButton("Install", (dialog, which) -> {
                     new Thread(() -> {
                         try {
                             String result = org.levimc.launcher.core.mods.NexusBdModImporter.install(
