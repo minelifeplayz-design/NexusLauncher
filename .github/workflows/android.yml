@@ -1,8 +1,13 @@
 name: Build Nexus Launcher (single APK)
 
 on:
-  # Manual only. No APK is built or published on push.
   workflow_dispatch:
+  # One-time compile/build rerun when the Kotlin syntax fix lands.
+  push:
+    branches:
+      - feature/bedrock-runtime-integration
+    paths:
+      - runtime/NexusBdModBehaviorPackInstaller.kt
 
 permissions:
   contents: read
