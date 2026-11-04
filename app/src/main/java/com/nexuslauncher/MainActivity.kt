@@ -297,7 +297,9 @@ private fun compareBedrockVersions(left: String, right: String): Int {
 }
 
 private val bedrockVersionCatalogue = listOf(
-    BedrockVersionEntry("1.26.52.3", "Release", "APKSum archive", "Current archive release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.26.52.3_free"),
+    BedrockVersionEntry("1.26.60.28", "Release", "APKSum archive", "Latest listed release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.26.60.28_free"),
+    BedrockVersionEntry("1.26.60.24", "Release", "APKSum archive", "Recent release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.26.60.24_free"),
+    BedrockVersionEntry("1.26.52.3", "Release", "APKSum archive", "Older release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.26.52.3_free"),
     BedrockVersionEntry("1.26.45.1", "Release", "APKSum archive", "Older release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.26.45.1_free"),
     BedrockVersionEntry("1.26.44.3", "Release", "APKSum archive", "Older release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.26.44.3_free"),
     BedrockVersionEntry("1.26.40.5", "Release", "APKSum archive", "Older release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.26.40.5_free"),
