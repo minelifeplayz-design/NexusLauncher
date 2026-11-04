@@ -47,6 +47,43 @@ class BdModEngine(
             "Could not create private mod directory."
         }
         require(privateModsDirectory.canonicalFile.isDirectory) { "Mod directory must be a directory." }
+        restoreInstalledMods()
+    }
+
+    /** Reconstructs registrations and script subscriptions from private installed folders on app startup. */
+    private fun restoreInstalledMods() {
+        privateModsDirectory.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.forEach { idDirectory ->
+            idDirectory.listFiles()?.filter { it.isDirectory }?.forEach { versionDirectory ->
+                try {
+                    val manifestFile = File(versionDirectory, BdModPackage.INDEX_FILE)
+                    require(manifestFile.isFile) { "Missing manifest in installed mod." }
+                    val manifest = JSONObject(manifestFile.readText(Charsets.UTF_8))
+                    val id = manifest.getString("id")
+                    val version = manifest.getString("version")
+                    require(id == idDirectory.name && version == versionDirectory.name) {
+                        "Installed directory does not match its manifest identity."
+                    }
+                    val dimensionIds = File(versionDirectory, "data/dimensions").takeIf { it.isDirectory }
+                        ?.walkTopDown()?.filter { it.isFile && it.extension.equals("json", true) }
+                        ?.map { NexusDimensionDefinition.fromNexusJson(it.readText(Charsets.UTF_8)).id.toString() }
+                        ?.toList().orEmpty()
+                    val capabilitiesJson = manifest.optJSONArray("capabilities") ?: JSONArray()
+                    val descriptor = BdModPackage.Descriptor(
+                        id = id,
+                        name = manifest.getString("name"),
+                        version = version,
+                        description = manifest.optString("description", ""),
+                        entrypoint = manifest.optString("entrypoint", "").trim().ifEmpty { null },
+                        capabilities = (0 until capabilitiesJson.length()).map { capabilitiesJson.getString(it) },
+                        fileCount = versionDirectory.walkTopDown().count { it.isFile },
+                        dimensionIds = dimensionIds
+                    )
+                    loadInstalled(descriptor, versionDirectory)
+                } catch (failure: Exception) {
+                    logger(idDirectory.name, "Could not restore installed mod: " + (failure.message ?: failure::class.java.simpleName))
+                }
+            }
+        }
     }
 
     /** Install atomically into a fresh private directory after full package validation. */
