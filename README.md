@@ -37,10 +37,6 @@ The BedLoader adapters are under development. Supported Script API events and ba
 
 ## Build
 
-The launcher shell requires JDK 17 and Gradle 8.9:
+The Android workflow is **manual-only**. It checks out the pinned LeviLaunchroid runtime, applies Nexus safety patches, merges the Nexus UI/resources/BedLoader tools into that runtime project, and is configured to produce one `Nexus-Launcher-debug.apk` with application ID `com.nexuslauncher`.
 
-```bash
-gradle testDebugUnitTest assembleDebug
-```
-
-GitHub Actions is currently manual-only while runtime integration is under development. The existing jobs still produce separate development APKs if manually run; do not treat them as the final single-app release. No APK build should be started until the single-app integration work is ready. Do not commit signing keys or private credentials.
+No build was triggered during these code edits, so compilation, APK output, and device launch are **not yet verified**. Use the GitHub Actions workflow's `workflow_dispatch` control when you're ready to test. Do not commit signing keys or private credentials.
