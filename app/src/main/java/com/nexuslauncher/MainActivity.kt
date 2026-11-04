@@ -312,9 +312,8 @@ private const val OFFICIAL_RELEASE_NOTES_URL = "https://feedback.minecraft.net/h
 private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
     val context = LocalContext.current
     var settingsVersion by remember { mutableStateOf<String?>(null) }
-        var installedVersion by remember { mutableStateOf(getInstalledMinecraftVersion(context)) }
+    var installedVersion by remember { mutableStateOf(getInstalledMinecraftVersion(context)) }
     var channel by remember { mutableStateOf("Release") }
-    var selectedVersion by remember { mutableStateOf(bedrockVersionCatalogue.first()) }
     var importMessage by remember { mutableStateOf<String?>(null) }
     var launchInfo by remember { mutableStateOf<String?>(null) }
 
@@ -396,7 +395,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                 Text("This system-installed copy is separate from Nexus managed profiles. Use Nexus Bedrock Client for named instances, isolated worlds, settings, and native mod loading.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             } else {
                 Text("No system installation detected", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("Nexus can still hold imported APK files in its own private storage.", color = Muted, fontSize = 12.sp)
+                Text("Import APK or APKS files through Nexus Bedrock Client to create runnable named profiles.", color = Muted, fontSize = 12.sp)
             }
             OutlinedButton(onClick = { installedVersion = getInstalledMinecraftVersion(context) }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(7.dp)); Text("Refresh system status")
@@ -423,7 +422,6 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
         }
 
         entries.forEach { entry ->
-            val hasCopy = entry.version in importedVersions
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Surface1).padding(15.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -433,31 +431,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                         Text("Minecraft ${entry.version}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text("${entry.channel} · ${entry.releaseDate}", color = Muted, fontSize = 11.sp)
                     }
-                    if (hasCopy) {
-                        Text("IN NEXUS", color = Color(0xFF66D19E), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    } else {
-                        Text(entry.note.uppercase(), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { settingsVersion = entry.version },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Surface2)
-                    ) {
-                        Icon(Icons.Default.Tune, null); Spacer(Modifier.width(5.dp)); Text("Version settings")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            val mode = context.getSharedPreferences("nexus_profile_" + entry.version, Context.MODE_PRIVATE).getString("mode", "traditional") ?: "traditional"
-                            onOpenModLibrary(entry.version, mode)
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(11.dp)
-                    ) {
-                        Icon(Icons.Default.Extension, null); Spacer(Modifier.width(5.dp)); Text("Install mods")
-                    }
+                    Text(entry.note.uppercase(), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
@@ -467,44 +441,27 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Red)
+                        colors = ButtonDefaults.buttonColors(containerColor = Surface2)
                     ) {
-                        Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(5.dp)); Text("Official store")
+                        Icon(Icons.Default.Shop, null); Spacer(Modifier.width(5.dp)); Text("Official store")
                     }
                     OutlinedButton(
                         onClick = {
-                            selectedVersion = entry
                             apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*"))
                         },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(11.dp),
-                        enabled = !importing
+                        shape = RoundedCornerShape(11.dp)
                     ) {
-                        Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(5.dp)); Text(if (hasCopy) "Replace import" else "Import APK")
+                        Icon(Icons.Default.FolderOpen, null); Spacer(Modifier.width(5.dp)); Text("Import to Client")
                     }
                 }
-                if (hasCopy) {
-                    Text("A copy is stored under Nexus private app storage for this version.", color = Color(0xFF66D19E), fontSize = 11.sp)
-                    Text(
-                        "This is an imported APK copy, not a separate runnable instance. Android installs apps by package ID, so installing it may update or replace the Minecraft app already on this device.",
-                        color = Muted, fontSize = 11.sp, lineHeight = 16.sp
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            launchInfo = runCatching { installImportedApk(context, entry.version) }
-                                .getOrElse { "Could not start installation: ${it.message ?: "unknown error"}" }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(6.dp)); Text("Install imported APK")
-                    }
-                }
+                Text(
+                    "Import this same Minecraft version more than once in Nexus Bedrock Client. Give each copy a different unique profile ID, such as survival_26_60 and testing_26_60. Each profile has separate worlds, settings, and mods.",
+                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                )
             }
         }
 
-        if (importing) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Red)
-        }
         importMessage?.let {
             Text(it, color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
         }
@@ -522,7 +479,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
             TextButton(onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_RELEASE_NOTES_URL))) }
             }) { Text("View official Minecraft release notes") }
-            Text("The SHA-256 shown after import is a file fingerprint, not proof that the APK is authentic or safe. Split APKs and XAPK bundles are not supported in this prototype.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+            Text("The Bedrock Client validates imported APK signing certificates against the installed Play Store copy where applicable. APK and APKS imports are supported; XAPK bundles are not.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
         }
     }
 }
