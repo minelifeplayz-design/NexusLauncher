@@ -119,6 +119,7 @@ Implemented in the launcher branch:
 - Language detection for JavaScript, TypeScript, Java, Kotlin, C/C++, C#, GLSL, Rust, common data formats and other assets.
 - Optional language toolchain adapter interface.
 - Build metadata, SHA-256 and export through Android's document picker.
+- Graphics presets can be sent to Nexus Bedrock Client and written to the matching profile's minecraftpe/options.txt, with an automatic backup of the previous options file.
 - Unit tests for starter builds, source export, language reporting, malformed data JSON, native payload rejection and entrypoint validation.
 
 Not yet implemented:

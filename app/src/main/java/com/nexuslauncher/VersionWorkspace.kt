@@ -1,6 +1,7 @@
 package com.nexuslauncher
 
 import android.content.Context
+import android.content.Intent
 import android.app.ActivityManager
 import android.os.Build
 import android.os.PowerManager
@@ -197,6 +198,27 @@ internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary
                     }
                 }
                 OutlinedButton(onClick = { applyPreset("Balanced") }, modifier = Modifier.fillMaxWidth()) { Text("Reset to balanced") }
+                Button(
+                    onClick = {
+                        val intent = Intent().apply {
+                            setClassName("com.nexuslauncher.client", "org.levimc.launcher.ui.activities.MainActivity")
+                            action = "com.nexuslauncher.client.APPLY_OPTIMIZATION_PROFILE"
+                            putExtra("minecraftVersion", version)
+                            putExtra("viewDistance", distance)
+                            putExtra("fancyGraphics", fancy)
+                            putExtra("smoothLighting", lighting)
+                            putExtra("clouds", clouds)
+                            putExtra("particles", particles)
+                        }
+                        runCatching {
+                            context.startActivity(intent)
+                            message = "Settings sent to Nexus Bedrock Client. They will be written to the matching Minecraft profile."
+                        }.onFailure {
+                            message = "Could not open Nexus Bedrock Client. Install the client APK and import this Minecraft version first."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Apply settings to Minecraft") }
             }
         }
     }

@@ -1055,7 +1055,7 @@ private fun SettingsScreen() {
         SettingInfo(Icons.Default.Person, "Nexus account", "No account is connected in this offline launcher build.")
         Text("ABOUT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         SettingInfo(Icons.Default.Info, "Version", "$appVersion · Android companion build")
-        Text("Saved optimization profiles are not yet applied inside Minecraft. A runtime/settings adapter is required.", color = Muted, fontSize = 11.sp)
+        Text("Graphics presets can be applied to the matching imported profile through Nexus Bedrock Client. Minecraft may need a restart to pick up changed options.", color = Muted, fontSize = 11.sp)
     }
 }
 

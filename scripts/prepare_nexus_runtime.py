@@ -210,6 +210,10 @@ def patch_external_apk_import(runtime: Path) -> None:
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="com.nexuslauncher.client.APPLY_OPTIMIZATION_PROFILE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>'''
     replace_once(manifest, old_activity, new_activity, "Nexus companion APK import intent")
 
@@ -255,12 +259,69 @@ def patch_external_apk_import(runtime: Path) -> None:
             }
         } else if ("com.nexuslauncher.client.IMPORT_BDMOD".equals(action)) {
             handleNexusBdModImport(incoming.getData());
+        } else if ("com.nexuslauncher.client.APPLY_OPTIMIZATION_PROFILE".equals(action)) {
+            handleNexusOptimizationProfile(incoming);
         } else {
             return;
         }
         incoming.setAction(null);
         incoming.setData(null);
         setIntent(incoming);
+    }
+
+    private void handleNexusOptimizationProfile(Intent incoming) {
+        String requestedVersion = incoming.getStringExtra("minecraftVersion");
+        java.util.List<org.levimc.launcher.core.versions.GameVersion> candidates = new java.util.ArrayList<>();
+        if (versionManager != null) {
+            candidates.addAll(versionManager.getInstalledVersions());
+            candidates.addAll(versionManager.getCustomVersions());
+        }
+        org.levimc.launcher.core.versions.GameVersion selected = null;
+        if (requestedVersion != null) {
+            for (org.levimc.launcher.core.versions.GameVersion candidate : candidates) {
+                if (requestedVersion.equals(candidate.versionCode)) {
+                    selected = candidate;
+                    break;
+                }
+            }
+        }
+        if (selected == null && versionManager != null) selected = versionManager.getSelectedVersion();
+        if (selected == null) {
+            Toast.makeText(this, "Import a Minecraft profile into Nexus Bedrock Client first.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            android.content.SharedPreferences storagePrefs = getSharedPreferences("content_management", MODE_PRIVATE);
+            org.levimc.launcher.settings.FeatureSettings.StorageType storageType;
+            try {
+                storageType = org.levimc.launcher.settings.FeatureSettings.StorageType.valueOf(
+                        storagePrefs.getString("storage_type", "INTERNAL"));
+            } catch (IllegalArgumentException error) {
+                storageType = org.levimc.launcher.settings.FeatureSettings.StorageType.INTERNAL;
+            }
+            storageType = org.levimc.launcher.util.LauncherStorage.normalizeContentStorageType(
+                    storageType, selected.versionIsolation);
+            java.io.File gameData = org.levimc.launcher.util.LauncherStorage.getContentGameDataDir(
+                    this, selected.getStorageProfileId(), storageType);
+            java.io.File optionsFile = new java.io.File(
+                    new java.io.File(gameData, "minecraftpe"), "options.txt");
+            org.levimc.launcher.core.content.OptionsEditor editor =
+                    new org.levimc.launcher.core.content.OptionsEditor(optionsFile);
+            editor.load();
+            int viewDistance = Math.max(4, Math.min(16, incoming.getIntExtra("viewDistance", 8)));
+            editor.setValue("gfx_viewdistance", Integer.toString(viewDistance));
+            editor.setValue("gfx_fancygraphics", incoming.getBooleanExtra("fancyGraphics", true) ? "1" : "0");
+            editor.setValue("gfx_smoothlighting", incoming.getBooleanExtra("smoothLighting", true) ? "1" : "0");
+            editor.setValue("gfx_clouds", incoming.getBooleanExtra("clouds", true) ? "1" : "0");
+            String particles = incoming.getStringExtra("particles");
+            editor.setValue("gfx_particles", "Minimal".equals(particles) ? "0" : "1");
+            editor.save();
+            Toast.makeText(this, "Applied Nexus graphics settings to " + selected.displayName
+                    + ". Restart Minecraft if it is already running.", Toast.LENGTH_LONG).show();
+        } catch (Exception error) {
+            String message = error.getMessage() != null ? error.getMessage() : error.getClass().getSimpleName();
+            Toast.makeText(this, "Could not apply graphics settings: " + message, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void handleNexusBdModImport(android.net.Uri uri) {
