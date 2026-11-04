@@ -258,6 +258,7 @@ def patch_external_apk_import(runtime: Path) -> None:
         if (versionManager == null || binding == null) return;
         fileHandler = new FileHandler(this, viewModel, versionManager);
         binding.launchButton.setEnabled(true);
+        handleNexusImportIntent();
         if (!handleInstanceShortcutLaunch()) {
             setTextMinecraftVersion();
             updateViewModelVersion();
@@ -265,7 +266,6 @@ def patch_external_apk_import(runtime: Path) -> None:
             handleVersionDependentIntent();
         }
         refreshContentCounts();
-        handleNexusImportIntent();
         org.levimc.launcher.core.mods.NexusBdModBehaviorPackInstaller.activateInstalledPacks(
                 getApplicationContext(), versionManager.getSelectedVersion());
     }
