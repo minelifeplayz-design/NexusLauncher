@@ -96,7 +96,7 @@ private fun NexusApp() {
     var tab by remember { mutableStateOf(Tab.Home) }
     var modTargetVersion by remember { mutableStateOf<String?>(null) }
     var modTargetMode by remember { mutableStateOf("traditional") }
-    val launchBedrockClient: () -> Unit = { tab = Tab.Versions }
+    val viewProfiles: () -> Unit = { tab = Tab.Versions }
     Scaffold(containerColor = Bg, bottomBar = {
         NavigationBar(containerColor = Color(0xFF17181C), tonalElevation = 0.dp) {
             Tab.entries.forEach { item ->
@@ -119,7 +119,7 @@ private fun NexusApp() {
     }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when(tab) {
-                Tab.Home -> HomeScreen({ tab = Tab.Versions }, { tab = Tab.Mods }, launchMinecraft, launchBedrockClient)
+                Tab.Home -> HomeScreen({ tab = Tab.Versions }, { tab = Tab.Mods }, launchMinecraft, viewProfiles)
                 Tab.Versions -> VersionsScreen(onOpenModLibrary = { version, mode ->
                     modTargetVersion = version
                     modTargetMode = mode
@@ -164,7 +164,7 @@ private fun HomeScreen(
     versions: () -> Unit,
     mods: () -> Unit,
     launchMinecraft: () -> Unit,
-    launchBedrockClient: () -> Unit
+    viewProfiles: () -> Unit
 ) {
     val context = LocalContext.current
     val minecraftInstalled = getInstalledMinecraftVersion(context) != null
@@ -180,7 +180,7 @@ private fun HomeScreen(
                 Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Manage versions", fontWeight = FontWeight.Bold)
             }
             Button(
-                onClick = launchBedrockClient,
+                onClick = viewProfiles,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(13.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Red)
