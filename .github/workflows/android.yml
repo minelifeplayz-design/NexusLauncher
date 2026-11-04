@@ -111,7 +111,7 @@ jobs:
           test -s "$apk"
           mkdir -p dist
           cp "$apk" dist/Nexus-Launcher-debug.apk
-          aapt dump badging dist/Nexus-Launcher-debug.apk | grep -F "package: name='com.nexuslauncher'"
+          $ANDROID_HOME/build-tools/35.0.0/aapt dump badging dist/Nexus-Launcher-debug.apk | grep -F "package: name='com.nexuslauncher'"
           python3 - <<'PY'
           import zipfile
           path = "dist/Nexus-Launcher-debug.apk"
