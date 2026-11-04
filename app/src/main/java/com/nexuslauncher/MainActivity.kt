@@ -333,7 +333,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                         if (displayName.endsWith(".apks", true)) "application/octet-stream"
                         else "application/vnd.android.package-archive"
                     )
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
                 context.startActivity(importIntent)
                 importMessage = "Sent $displayName to Nexus Bedrock Client. In the client, choose a unique instance ID. Import the same build again with a different ID to keep another isolated copy."
@@ -503,7 +503,7 @@ private fun ModsScreen(targetVersion: String?, targetMode: String) {
                 val intent = Intent(NEXUS_BDMOD_IMPORT_ACTION).apply {
                     setClassName(NEXUS_RUNTIME_PACKAGE, NEXUS_RUNTIME_MAIN_ACTIVITY)
                     setDataAndType(uri, "application/octet-stream")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 }
                 context.startActivity(intent)
                 engineMessage = "Sent $displayName to the Bedrock Client. Select the target Minecraft profile there and approve the native-code permission. The installed native module loads at the next game launch."
