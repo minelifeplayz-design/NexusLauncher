@@ -32,6 +32,7 @@ class BdModEngine(
         val directory: File,
         val content: NexusContentRegistry,
         val dimensions: List<NexusDimensionDefinition>,
+        val mixins: List<NexusMixinDeclaration>,
         val lifecycle: NexusModLifecycle,
         val loadedScripts: List<String>,
         val warnings: List<String> = emptyList()
@@ -91,6 +92,7 @@ class BdModEngine(
         validateStructure(root, manifest)
         val content = parseContent(root)
         val dimensions = parseDimensions(root)
+        val mixins = parseMixins(root, descriptor.id)
         val requested = descriptor.capabilities.toSet()
         val implemented = host.implementedCapabilities().map { it.id }.toSet()
         val unsupported = requested - implemented
@@ -118,7 +120,7 @@ class BdModEngine(
             runCatching { host.disable(descriptor.id, failure.message ?: "Entrypoint failed") }
             throw IllegalArgumentException("Mod '${descriptor.id}' failed during script initialization: ${failure.message}", failure)
         }
-        val result = InstalledMod(descriptor, root, content, dimensions, host.status(descriptor.id)?.lifecycle ?: NexusModLifecycle.FAILED, loadedScripts)
+        val result = InstalledMod(descriptor, root, content, dimensions, mixins, host.status(descriptor.id)?.lifecycle ?: NexusModLifecycle.FAILED, loadedScripts)
         loaded[descriptor.id] = result
         result
     }
@@ -157,6 +159,28 @@ class BdModEngine(
                 }
             }
         }
+    }
+
+    private fun parseMixins(root: File, modId: String): List<NexusMixinDeclaration> {
+        val directory = File(root, "hooks")
+        if (!directory.exists()) return emptyList()
+        require(directory.isDirectory) { "hooks must be a directory." }
+        val registry = NexusStandardMixinPoints.createRegistry()
+        val declarations = directory.walkTopDown()
+            .filter { it.isFile && it.extension.equals("json", true) }
+            .map { file ->
+                require(file.length() <= 64 * 1024) { "Hook declaration exceeds 64 KB." }
+                val json = JSONObject(file.readText(Charsets.UTF_8))
+                NexusMixinDeclaration(
+                    id = json.getString("id"),
+                    modId = modId,
+                    pointId = json.getString("pointId"),
+                    priority = json.optInt("priority", 0),
+                    requiredApiVersion = json.optInt("requiredApiVersion", NEXUS_MOD_API_VERSION)
+                )
+            }.toList()
+        declarations.forEach(registry::register)
+        return registry.all()
     }
 
     private fun parseDimensions(root: File): List<NexusDimensionDefinition> {
