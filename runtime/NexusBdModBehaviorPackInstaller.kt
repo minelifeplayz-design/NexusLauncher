@@ -32,7 +32,7 @@ object NexusBdModBehaviorPackInstaller {
                 .groupBy { File(it.second).nameWithoutExtension }.filterValues { it.size == 1 }.keys
             val blockTextureNames = entries.filter { (_, p) -> p.startsWith("assets/textures/blocks/") && p.endsWith(".png", true) }
                 .groupBy { File(it.second).nameWithoutExtension }.filterValues { it.size == 1 }.keys
-            require(main != null || definitions.isNotEmpty()) { "BDMod has no valid script entrypoint or supported data definitions." }
+            require(main != null || definitions.isNotEmpty() || entries.any { it.second.startsWith("assets/") }) { "BDMod has no valid script entrypoint, supported data definitions, or assets." }
             require(!target.exists()) { "A content pack for $id is already installed in this profile." }
             val staging = File(packs, ".nexus-$id-${UUID.randomUUID()}").canonicalFile
             check(staging.mkdirs()) { "Could not create pack staging directory." }
@@ -83,6 +83,24 @@ object NexusBdModBehaviorPackInstaller {
             } else ""
             return "Installed live Bedrock behavior pack. Supported api.on events deliver bounded JSON objects from Minecraft Script API." + resourceStatus +
                 " Advanced dimension rules and GLSL shader rendering still require separate runtime adapters."
+        }
+    }
+
+    @JvmStatic
+    fun hasSupportedContent(archive: File, manifest: JSONObject): Boolean {
+        val entrypoint = manifest.optString("entrypoint", "").trim()
+        return ZipFile(archive).use { zip ->
+            val hasEntrypoint = entrypoint.isNotEmpty() && runCatching {
+                zip.getEntry(safe(entrypoint)) != null
+            }.getOrDefault(false)
+            val hasContentFiles = zip.entries().asSequence().any { entry ->
+                if (entry.isDirectory) false else runCatching { safe(entry.name) }.getOrNull()?.let { path ->
+                    path.startsWith("assets/") || path.startsWith("data/items/") ||
+                        path.startsWith("data/blocks/") || path.startsWith("data/entities/") ||
+                        path.startsWith("data/recipes/") || path.startsWith("data/dimensions/")
+                } == true
+            }
+            hasEntrypoint || hasContentFiles
         }
     }
 
