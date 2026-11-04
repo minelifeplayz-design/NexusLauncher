@@ -28,6 +28,10 @@ object NexusBdModBehaviorPackInstaller {
             val main = entries.firstOrNull { entrypoint.isNotEmpty() && it.second == safe(entrypoint) }
             val definitions = entries.filter { (_, p) -> p.startsWith("data/items/") || p.startsWith("data/blocks/") ||
                 p.startsWith("data/entities/") || p.startsWith("data/recipes/") || p.startsWith("data/dimensions/") }
+            val itemTextureNames = entries.filter { (_, p) -> p.startsWith("assets/textures/items/") && p.endsWith(".png", true) }
+                .groupBy { File(it.second).nameWithoutExtension }.filterValues { it.size == 1 }.keys
+            val blockTextureNames = entries.filter { (_, p) -> p.startsWith("assets/textures/blocks/") && p.endsWith(".png", true) }
+                .groupBy { File(it.second).nameWithoutExtension }.filterValues { it.size == 1 }.keys
             require(main != null || definitions.isNotEmpty()) { "BDMod has no valid script entrypoint or supported data definitions." }
             require(!target.exists()) { "A content pack for $id is already installed in this profile." }
             val staging = File(packs, ".nexus-$id-${UUID.randomUUID()}").canonicalFile
@@ -39,8 +43,8 @@ object NexusBdModBehaviorPackInstaller {
                 }
                 definitions.forEach { (entry, p) ->
                     when {
-                        p.startsWith("data/items/") -> definition(zip, entry, p, staging, "items", "item")
-                        p.startsWith("data/blocks/") -> definition(zip, entry, p, staging, "blocks", "block")
+                        p.startsWith("data/items/") -> definition(zip, entry, p, staging, "items", "item", itemTextureNames)
+                        p.startsWith("data/blocks/") -> definition(zip, entry, p, staging, "blocks", "block", blockTextureNames)
                         p.startsWith("data/entities/") -> definition(zip, entry, p, staging, "entities", "entity")
                         p.startsWith("data/recipes/") -> definition(zip, entry, p, staging, "recipes", "recipe")
                         p.startsWith("data/dimensions/") -> dimension(zip, entry, p, staging)
@@ -74,7 +78,11 @@ object NexusBdModBehaviorPackInstaller {
                 staging.deleteRecursively()
                 throw error
             }
-            return "Installed live Bedrock behavior pack. Supported api.on events are connected to Minecraft Script API; advanced dimension rules and GLSL shaders still require separate adapters."
+            val resourceStatus = if (entries.any { it.second.startsWith("assets/") && it.second.length > "assets/".length }) {
+                " Assets were copied to a separate Bedrock resource pack and enabled for existing worlds when installation succeeded; check logcat for a resource-pack warning."
+            } else ""
+            return "Installed live Bedrock behavior pack. Supported api.on events deliver bounded JSON objects from Minecraft Script API." + resourceStatus +
+                " Advanced dimension rules and GLSL shader rendering still require separate runtime adapters."
         }
     }
 
@@ -123,7 +131,15 @@ object NexusBdModBehaviorPackInstaller {
         return prefix + "\n" + source + "\n" + events + "\n"
     }
 
-    private fun definition(zip: ZipFile, entry: ZipEntry, path: String, root: File, folder: String, kind: String) {
+    private fun definition(
+        zip: ZipFile,
+        entry: ZipEntry,
+        path: String,
+        root: File,
+        folder: String,
+        kind: String,
+        textureNames: Set<String> = emptySet()
+    ) {
         require(path.endsWith(".json", true)) { "Data definition must be JSON: $path" }
         val src = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
         require(src.toByteArray(Charsets.UTF_8).size <= 256 * 1024) { "Definition too large: $path" }
@@ -135,7 +151,10 @@ object NexusBdModBehaviorPackInstaller {
             kind == "item" -> {
                 val c = j.optJSONObject("components") ?: JSONObject()
                 if (!c.has("minecraft:max_stack_size")) c.put("minecraft:max_stack_size", 64)
-                if (!c.has("minecraft:icon")) c.put("minecraft:icon", "apple")
+                if (!c.has("minecraft:icon")) {
+                    val suggested = id(j, path).substringAfter(':').substringAfterLast('/')
+                    c.put("minecraft:icon", if (suggested in textureNames) suggested else "apple")
+                }
                 JSONObject().put("format_version","1.21.80").put(key,JSONObject()
                     .put("description",JSONObject().put("identifier",id(j,path)).put("menu_category",JSONObject().put("category","items")))
                     .put("components",c))
@@ -143,7 +162,11 @@ object NexusBdModBehaviorPackInstaller {
             kind == "block" -> {
                 val c = j.optJSONObject("components") ?: JSONObject()
                 if (!c.has("minecraft:geometry")) c.put("minecraft:geometry","minecraft:geometry.full_block")
-                if (!c.has("minecraft:material_instances")) c.put("minecraft:material_instances",JSONObject().put("*",JSONObject().put("texture","stone").put("render_method","opaque")))
+                if (!c.has("minecraft:material_instances")) {
+                    val suggested = id(j, path).substringAfter(':').substringAfterLast('/')
+                    val texture = if (suggested in textureNames) suggested else "stone"
+                    c.put("minecraft:material_instances", JSONObject().put("*", JSONObject().put("texture", texture).put("render_method", "opaque")))
+                })
                 JSONObject().put("format_version","1.21.80").put(key,JSONObject()
                     .put("description",JSONObject().put("identifier",id(j,path)).put("menu_category",JSONObject().put("category","construction")))
                     .put("components",c))
