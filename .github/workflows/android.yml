@@ -1,69 +1,27 @@
-name: Build Nexus Android APKs
+name: Build Nexus Launcher (single APK)
 
 on:
-  # Deliberately manual while runtime integration is under development.
-  # Pushes must not produce APK artifacts until explicitly requested.
+  # Manual only. No APK is built or published on push.
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: nexus-android-${{ github.ref }}
+  group: nexus-single-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  launcher-shell:
-    name: Build Nexus companion shell
+  android:
+    name: Merge Nexus UI and Bedrock runtime into one app
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-      - name: Run SDK unit tests and build debug APK
-        run: gradle testDebugUnitTest assembleDebug
-      - name: Verify and stage launcher APK
-        run: |
-          set -euo pipefail
-          apk="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$apk"
-          mkdir -p dist
-          cp "$apk" dist/Nexus-Launcher-debug.apk
-          python3 - <<'PY'
-          import zipfile
-
-          path = "dist/Nexus-Launcher-debug.apk"
-          with zipfile.ZipFile(path) as apk:
-              required = {"AndroidManifest.xml", "classes.dex", "resources.arsc"}
-              missing = required.difference(apk.namelist())
-              if missing:
-                  raise SystemExit("APK is missing required entries: " + ", ".join(sorted(missing)))
-              corrupt = apk.testzip()
-              if corrupt:
-                  raise SystemExit("APK ZIP integrity check failed at: " + corrupt)
-          print("Launcher APK archive verified: " + path)
-          PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nexus-launcher-shell-debug-apk
-          path: dist/Nexus-Launcher-debug.apk
-          if-no-files-found: error
-
-  bedrock-client:
-    name: Build playable Nexus Bedrock Client runtime
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Nexus build scripts and branding
+      - name: Checkout Nexus Launcher source
         uses: actions/checkout@v4
         with:
           path: nexus
 
-      - name: Checkout pinned Apache-2.0 Bedrock runtime
+      - name: Checkout pinned Apache-2.0 Bedrock runtime source
         uses: actions/checkout@v4
         with:
           repository: LiteLDev/LeviLaunchroid
@@ -101,9 +59,10 @@ jobs:
           ndk-version: r28c
           link-to-sdk: true
 
-      - name: Apply Nexus branding and runtime safety patches
+      - name: Apply Nexus runtime safety patches
         run: python3 nexus/scripts/prepare_nexus_runtime.py runtime/LeviLaunchroid --nexus-repo nexus
-      - name: Install Nexus behavior pack runtime adapter
+
+      - name: Install BedLoader behavior-pack adapter
         run: |
           mkdir -p runtime/LeviLaunchroid/app/src/main/java/org/levimc/launcher/core/mods
           cp nexus/runtime/NexusBdModBehaviorPackInstaller.kt runtime/LeviLaunchroid/app/src/main/java/org/levimc/launcher/core/mods/NexusBdModBehaviorPackInstaller.kt
@@ -111,7 +70,6 @@ jobs:
       - name: Prepare CI-only Firebase configuration
         working-directory: runtime/LeviLaunchroid
         run: |
-          mkdir -p app
           cat > app/google-services.json <<'JSON'
           {
             "project_info": {
@@ -124,20 +82,12 @@ jobs:
                 "client_info": {
                   "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
                   "android_client_info": {
-                    "package_name": "com.nexuslauncher.client"
+                    "package_name": "com.nexuslauncher"
                   }
                 },
                 "oauth_client": [],
-                "api_key": [
-                  {
-                    "current_key": "AIzaSyCIOnlyPlaceholderKey"
-                  }
-                ],
-                "services": {
-                  "appinvite_service": {
-                    "other_platform_oauth_client": []
-                  }
-                }
+                "api_key": [{"current_key": "AIzaSyCIOnlyPlaceholderKey"}],
+                "services": {"appinvite_service": {"other_platform_oauth_client": []}}
               }
             ],
             "configuration_version": "1"
@@ -145,21 +95,39 @@ jobs:
           JSON
           python3 -m json.tool app/google-services.json > /dev/null
 
-      - name: Build native Bedrock runtime APK
+      - name: Merge Nexus UI, BedLoader tools, and runtime into one application
+        run: python3 nexus/scripts/merge_nexus_launcher.py runtime/LeviLaunchroid --nexus-repo nexus
+
+      - name: Build the single Nexus APK
         working-directory: runtime/LeviLaunchroid
         run: |
           chmod +x ./gradlew
           ./gradlew :app:assembleDebug
 
-      - name: Rename Nexus runtime APK
+      - name: Verify one-app APK and stage artifact
         run: |
+          set -euo pipefail
+          apk="runtime/LeviLaunchroid/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
           mkdir -p dist
-          cp runtime/LeviLaunchroid/app/build/outputs/apk/debug/*.apk dist/Nexus-Bedrock-Client-debug.apk
-          test -s dist/Nexus-Bedrock-Client-debug.apk
+          cp "$apk" dist/Nexus-Launcher-debug.apk
+          aapt dump badging dist/Nexus-Launcher-debug.apk | grep -F "package: name='com.nexuslauncher'"
+          python3 - <<'PY'
+          import zipfile
+          path = "dist/Nexus-Launcher-debug.apk"
+          with zipfile.ZipFile(path) as apk:
+              required = {"AndroidManifest.xml", "classes.dex", "resources.arsc"}
+              missing = required.difference(apk.namelist())
+              if missing:
+                  raise SystemExit("APK is missing required entries: " + ", ".join(sorted(missing)))
+              corrupt = apk.testzip()
+              if corrupt:
+                  raise SystemExit("APK ZIP integrity check failed at: " + corrupt)
+          print("Verified one Nexus APK: " + path)
+          PY
 
-      - name: Upload playable Nexus Bedrock Client
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: nexus-bedrock-client-debug-apk
-          path: dist/Nexus-Bedrock-Client-debug.apk
+          name: nexus-launcher-single-apk-debug
+          path: dist/Nexus-Launcher-debug.apk
           if-no-files-found: error
