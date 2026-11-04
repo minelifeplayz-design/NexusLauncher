@@ -95,21 +95,21 @@ object NexusBdModBehaviorPackInstaller {
 
     private fun runtimeScript(id: String, source: String): String {
         val prefix = listOf(
-            "import { world, system } from \\"@minecraft/server\\";",
+            "import { world, system } from \"@minecraft/server\";",
             "const __nexusHandlers = new Map();",
-            "const api = { log(m) { console.warn(\\"[Nexus/$id] \\" + String(m).slice(0,2048)); }, on(n,h) { if(typeof n!==\\"string\\"||typeof h!==\\"function\\") throw new Error(\\"Invalid api.on registration\\"); const a=__nexusHandlers.get(n)||[]; if(a.length>=128) throw new Error(\\"Handler limit reached\\"); a.push(h); __nexusHandlers.set(n,a); } }; globalThis.api=api;",
-            "function __nexusDispatch(n,p) { const s=JSON.stringify(p||{}).slice(0,65536); for(const h of [...(__nexusHandlers.get(n)||[])]) { try { h(s); } catch(e) { console.warn(\\"[Nexus/$id] handler failed: \\"+String(e)); } } }",
-            "function __nexusBind(e,n,m) { if(e&&typeof e.subscribe===\\"function\\") e.subscribe(v=>{ try{__nexusDispatch(n,m(v));}catch(x){console.warn(String(x));} }); }"
+            "const api = { log(m) { console.warn(\"[Nexus/$id] \" + String(m).slice(0,2048)); }, on(n,h) { if(typeof n!==\"string\"||typeof h!==\"function\") throw new Error(\"Invalid api.on registration\"); const a=__nexusHandlers.get(n)||[]; if(a.length>=128) throw new Error(\"Handler limit reached\"); a.push(h); __nexusHandlers.set(n,a); } }; globalThis.api=api;",
+            "function __nexusDispatch(n,p) { const s=JSON.stringify(p||{}).slice(0,65536); for(const h of [...(__nexusHandlers.get(n)||[])]) { try { h(s); } catch(e) { console.warn(\"[Nexus/$id] handler failed: \"+String(e)); } } }",
+            "function __nexusBind(e,n,m) { if(e&&typeof e.subscribe===\"function\") e.subscribe(v=>{ try{__nexusDispatch(n,m(v));}catch(x){console.warn(String(x));} }); }"
         ).joinToString("\n")
         val events = listOf(
-            "__nexusBind(world.afterEvents.playerSpawn,\\"player.join\\",e=>({playerId:e.player.id,name:e.player.name,initialSpawn:!!e.initialSpawn}));",
-            "__nexusBind(world.afterEvents.playerLeave,\\"player.leave\\",e=>({playerId:e.playerId,name:e.playerName}));",
-            "__nexusBind(world.afterEvents.entitySpawn,\\"entity.spawn\\",e=>({entityId:e.entity.id,typeId:e.entity.typeId}));",
-            "__nexusBind(world.afterEvents.entityDie,\\"entity.die\\",e=>({entityId:e.deadEntity.id,typeId:e.deadEntity.typeId}));",
-            "__nexusBind(world.afterEvents.playerBreakBlock,\\"block.break\\",e=>({playerId:e.player.id,blockId:e.brokenBlockPermutation.type.id,x:e.block.location.x,y:e.block.location.y,z:e.block.location.z}));",
-            "__nexusBind(world.afterEvents.playerPlaceBlock,\\"block.place\\",e=>({playerId:e.player.id,blockId:e.block.typeId,x:e.block.location.x,y:e.block.location.y,z:e.block.location.z}));",
-            "__nexusBind(world.afterEvents.itemUse,\\"item.use\\",e=>({playerId:e.source.id,itemId:e.itemStack.typeId}));",
-            "system.runInterval(()=>__nexusDispatch(\\"world.tick\\",{tick:system.currentTick}),1);"
+            "__nexusBind(world.afterEvents.playerSpawn,\"player.join\",e=>({playerId:e.player.id,name:e.player.name,initialSpawn:!!e.initialSpawn}));",
+            "__nexusBind(world.afterEvents.playerLeave,\"player.leave\",e=>({playerId:e.playerId,name:e.playerName}));",
+            "__nexusBind(world.afterEvents.entitySpawn,\"entity.spawn\",e=>({entityId:e.entity.id,typeId:e.entity.typeId}));",
+            "__nexusBind(world.afterEvents.entityDie,\"entity.die\",e=>({entityId:e.deadEntity.id,typeId:e.deadEntity.typeId}));",
+            "__nexusBind(world.afterEvents.playerBreakBlock,\"block.break\",e=>({playerId:e.player.id,blockId:e.brokenBlockPermutation.type.id,x:e.block.location.x,y:e.block.location.y,z:e.block.location.z}));",
+            "__nexusBind(world.afterEvents.playerPlaceBlock,\"block.place\",e=>({playerId:e.player.id,blockId:e.block.typeId,x:e.block.location.x,y:e.block.location.y,z:e.block.location.z}));",
+            "__nexusBind(world.afterEvents.itemUse,\"item.use\",e=>({playerId:e.source.id,itemId:e.itemStack.typeId}));",
+            "system.runInterval(()=>__nexusDispatch(\"world.tick\",{tick:system.currentTick}),1);"
         ).joinToString("\n")
         return prefix + "\n" + source + "\n" + events + "\n"
     }
