@@ -697,7 +697,7 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                             color = Color.White
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(if (downloadProgress > 0) "$"+"{downloadProgress}%" else "…")
+                        Text(if (downloadProgress > 0) "${downloadProgress}%" else "…")
                     } else {
                         Text("DOWNLOAD", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
