@@ -1,6 +1,6 @@
 # Nexus Launcher
 
-Nexus is a mobile-first Android launcher and modding workspace for a future extensible Minecraft Bedrock client. The Android app is Kotlin + Jetpack Compose with a charcoal/crimson UI.
+Nexus is intended to be a **single installed Android app and single APK** that combines the version catalogue, profile manager, BedLoader mod workspace, and the Bedrock game runtime. The Android UI is Kotlin + Jetpack Compose with a charcoal/crimson theme. Managed Minecraft versions are meant to live as isolated profiles inside Nexus; installing a version must not replace or uninstall the user's existing Minecraft app.
 
 ## Current launcher features
 
@@ -14,10 +14,9 @@ Nexus is a mobile-first Android launcher and modding workspace for a future exte
 - Runtime engine tests for script events, Java interop denial, content metadata, dimensions and hook declarations.
 - Runtime-neutral mod event host with capability grants, deterministic event ordering, handler limits and per-mod failure isolation (game events still need wiring in the Bedrock adapter).
 - Unit tests for the mod event host and opt-in shader manifest validation.
-- Import the same Minecraft APK more than once into the Bedrock Client, assigning a different unique profile ID to each isolated game instance.
-- Route APK/APKS imports from the companion launcher to the real Bedrock Client profile importer.
+- Prototype support for importing a Minecraft APK into a version profile and assigning a unique profile ID to each managed instance. The current companion-to-client intent flow is transitional and does not yet meet the single-app target.
 - Install explicitly permissioned, ABI-specific native `.bdmod` modules into a selected game profile; the client native loader loads compatible modules on the next launch.
-- GitHub Actions builds two separate Android debug APKs: `Nexus-Launcher-debug.apk` (the companion launcher/modding workspace) and the LeviLaunchroid-based Nexus Bedrock Client (the game runtime). The launcher job runs unit tests and verifies the APK archive before uploading it.
+- The current development pipeline still contains separate launcher and Bedrock Client APK jobs. This is **not** the final architecture; those pieces must be merged into one installable Nexus app before the single-app requirement is met.
 
 ## Modding documentation
 
@@ -34,7 +33,7 @@ The built-in builder validates and packages projects. It now supports explicitly
 
 The bundled Android app does not yet include a C/C++/NDK compiler. Developers must build a compatible shared object with the pinned Preloader Android SDK and package it with the Nexus builder. The current client importer supports one primary native module library per BDMod; dependent shared-library staging and in-app native-module management still need work.
 
-The companion Rhino JavaScript engine is not yet connected to real Bedrock game events. Declarative items, blocks, entities, custom dimensions and world behavior are not yet translated into live game registries. GLSL effect manifests remain opt-in declarations and are not compiled or rendered by the Bedrock renderer. These capabilities must not be reported as active merely because their declarations are present.
+The BedLoader adapters are under development. Supported Script API events and basic behavior/resource-pack conversion have been added in the integration branch but are not yet verified in a live game session. GLSL effect manifests are not rendered by the Bedrock renderer. These capabilities must not be reported as active merely because their declarations are present.
 
 ## Build
 
@@ -44,4 +43,4 @@ The launcher shell requires JDK 17 and Gradle 8.9:
 gradle testDebugUnitTest assembleDebug
 ```
 
-GitHub Actions is configured for pushes to `main` and `feature/**`. Download the `nexus-launcher-shell-debug-apk` and `nexus-bedrock-client-debug-apk` artifacts from a successful run, then extract and install the APKs separately. Debug APKs are for device testing and are not Play Store release builds. Do not commit signing keys or private credentials.
+GitHub Actions is currently manual-only while runtime integration is under development. The existing jobs still produce separate development APKs if manually run; do not treat them as the final single-app release. No APK build should be started until the single-app integration work is ready. Do not commit signing keys or private credentials.
