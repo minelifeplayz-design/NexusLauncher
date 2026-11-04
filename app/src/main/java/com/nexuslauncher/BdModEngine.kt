@@ -24,7 +24,7 @@ import java.util.UUID
  */
 class BdModEngine(
     private val privateModsDirectory: File,
-    implementedCapabilities: Collection<NexusRuntimeCapability> = defaultCapabilities(),
+    implementedCapabilities: Collection<NexusRuntimeCapabilitySpec> = defaultCapabilities(),
     private val logger: (String, String) -> Unit = { _, _ -> }
 ) {
     data class InstalledMod(
@@ -192,7 +192,7 @@ class BdModEngine(
             dataRoot.walkTopDown().filter { it.isFile && it.extension.equals("json", true) }.forEach {
                 require(it.length() <= MAX_DATA_JSON_BYTES) { "Data JSON exceeds 256 KB: ${it.name}." }
                 runCatching { JSONObject(it.readText(Charsets.UTF_8)) }.getOrElse {
-                    throw IllegalArgumentException("Invalid data JSON: ${it.relativeTo(root).invariantSeparatorsPath}.", it)
+                    throw IllegalArgumentException("Invalid data JSON: ${root.toPath().relativize(it.toPath()).toString().replace(File.separatorChar, '/')}.", it)
                 }
             }
         }
@@ -273,9 +273,9 @@ class BdModEngine(
         const val MAX_DATA_JSON_BYTES = 256 * 1024L
 
         fun defaultCapabilities() = listOf(
-            NexusRuntimeCapability("events.listen", "Subscribe to Nexus-published game events."),
-            NexusRuntimeCapability("content.register", "Register validated data-driven content metadata."),
-            NexusRuntimeCapability("log", "Write bounded diagnostic log messages.")
+            NexusRuntimeCapabilitySpec("events.listen", "Subscribe to Nexus-published game events."),
+            NexusRuntimeCapabilitySpec("content.register", "Register validated data-driven content metadata."),
+            NexusRuntimeCapabilitySpec("log", "Write bounded diagnostic log messages.")
         )
     }
 }
@@ -290,7 +290,7 @@ private object BdModScriptRuntime {
         override fun makeContext(): Context = super.makeContext().apply {
             optimizationLevel = -1
             instructionObserverThreshold = 10_000
-            classShutter = ClassShutter { false }
+            setClassShutter(ClassShutter { false })
         }
 
         override fun observeInstructionCount(cx: Context, instructionCount: Int) {
