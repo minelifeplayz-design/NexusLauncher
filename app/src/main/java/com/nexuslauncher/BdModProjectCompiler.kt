@@ -196,6 +196,72 @@ void main() {
         return targetRoot
     }
 
+    /**
+     * Imports a project ZIP into Nexus-private storage. Rejects path traversal,
+     * excessive nesting, oversized archives and archive entries outside the target root.
+     */
+    fun importProjectZip(context: Context, zipUri: Uri, destination: File): File {
+        val targetRoot = destination.canonicalFile
+        require(!targetRoot.exists() || targetRoot.deleteRecursively()) { "Could not prepare import folder." }
+        check(targetRoot.mkdirs()) { "Could not create private project workspace." }
+        var copiedFiles = 0
+        var copiedBytes = 0L
+        val input = context.contentResolver.openInputStream(zipUri)
+            ?: throw IOException("Could not read the selected project ZIP.")
+        input.use { raw ->
+            java.util.zip.ZipInputStream(raw.buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    val rawName = entry.name.replace('\\', '/')
+                    require(rawName.isNotBlank() && !rawName.startsWith("/") &&
+                        !Regex("^[A-Za-z]:").containsMatchIn(rawName)) { "ZIP contains an absolute path." }
+                    val segments = rawName.split('/').filter { it.isNotBlank() }
+                    require(segments.isNotEmpty() && segments.none { it == "." || it == ".." }) {
+                        "ZIP contains an unsafe path: " + rawName
+                    }
+                    require(segments.size <= 33) { "Project folder nesting is too deep." }
+                    if (segments.any { it in ignoredDirectories }) {
+                        zip.closeEntry()
+                        continue
+                    }
+                    val safeParts = segments.map { safeSegment(it) }
+                    val output = File(targetRoot, safeParts.joinToString(File.separator)).canonicalFile
+                    require(output.path.startsWith(targetRoot.path + File.separator)) { "ZIP entry escapes the project folder." }
+                    if (entry.isDirectory || rawName.endsWith("/")) {
+                        check(output.isDirectory || output.mkdirs()) { "Could not create project directory." }
+                    } else {
+                        copiedFiles++
+                        require(copiedFiles <= MAX_PROJECT_FILES) { "Project contains too many files." }
+                        output.parentFile?.let { check(it.isDirectory || it.mkdirs()) { "Could not create project directory." } }
+                        output.outputStream().buffered().use { destinationStream ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            while (true) {
+                                val count = zip.read(buffer)
+                                if (count < 0) break
+                                copiedBytes += count
+                                require(copiedBytes <= MAX_PROJECT_BYTES) { "Project exceeds 256 MB expanded size." }
+                                destinationStream.write(buffer, 0, count)
+                            }
+                        }
+                    }
+                    zip.closeEntry()
+                }
+            }
+        }
+
+        var projectRoot = targetRoot
+        if (!File(projectRoot, PROJECT_INDEX).isFile) {
+            val children = projectRoot.listFiles().orEmpty().filter { it.isDirectory }
+            val wrappedRoot = children.singleOrNull { File(it, PROJECT_INDEX).isFile }
+            if (wrappedRoot != null) projectRoot = wrappedRoot
+        }
+        require(File(projectRoot, PROJECT_INDEX).isFile) {
+            "This ZIP is not a Nexus BDMod project: nexus.json was not found at the project root."
+        }
+        validateManifest(File(projectRoot, PROJECT_INDEX))
+        return projectRoot
+    }
+
     fun inspectProject(projectRoot: File): ProjectSummary {
         val root = projectRoot.canonicalFile
         require(root.isDirectory) { "Choose a project folder." }
