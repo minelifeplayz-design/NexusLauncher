@@ -222,7 +222,7 @@ def patch_external_apk_import(runtime: Path) -> None:
     replace_once(
         main_activity,
         "    private boolean postEulaFlowRunning;",
-        "    private boolean postEulaFlowRunning;\\n    private boolean nexusExternalImportPending;",
+        "    private boolean postEulaFlowRunning;\n    private boolean nexusExternalImportPending;",
         "Nexus external import return state",
     )
     source = main_activity.read_text(encoding="utf-8")
