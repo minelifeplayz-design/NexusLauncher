@@ -64,7 +64,12 @@ object NexusBdModBehaviorPackInstaller {
                         .put("uuid", packId).put("version", versionArray()).put("min_engine_version", JSONArray().put(1).put(21).put(80)))
                     .put("modules", modules).put("dependencies", dependencies))
                 check(staging.renameTo(target)) { "Could not finalize behavior pack." }
-                activate(root, target)
+                activate(root, target, "world_behavior_packs.json")
+                val resourceEntries = entries.filter { it.second.startsWith("assets/") && it.second.length > "assets/".length }
+                if (resourceEntries.isNotEmpty()) {
+                    runCatching { installResourcePack(root, id, manifest, resourceEntries, zip) }
+                        .onFailure { android.util.Log.w("NexusBDMod", "Resource pack install failed for $id", it) }
+                }
             } catch (error: Throwable) {
                 staging.deleteRecursively()
                 throw error
@@ -80,7 +85,11 @@ object NexusBdModBehaviorPackInstaller {
             val root = gameDataRoot(context, version)
             File(root, "behavior_packs").listFiles()?.filter { it.isDirectory && it.name.startsWith("nexus-") }?.forEach {
                 val manifest = File(it, "manifest.json")
-                if (manifest.isFile) activate(root, it)
+                if (manifest.isFile) activate(root, it, "world_behavior_packs.json")
+            }
+            File(root, "resource_packs").listFiles()?.filter { it.isDirectory && it.name.startsWith("nexus-") }?.forEach {
+                val manifest = File(it, "manifest.json")
+                if (manifest.isFile) activate(root, it, "world_resource_packs.json")
             }
         }
     }
@@ -185,15 +194,78 @@ object NexusBdModBehaviorPackInstaller {
         check(parent.isDirectory || parent.mkdirs()) { "Could not create output directory." }
         file.writeText(j.toString(2) + "\n", Charsets.UTF_8)
     }
-    private fun activate(root: File, pack: File) {
-        val header = JSONObject(File(pack,"manifest.json").readText(Charsets.UTF_8)).getJSONObject("header")
-        val worlds = File(root,"minecraftWorlds")
-        worlds.listFiles()?.filter { it.isDirectory && File(it,"level.dat").isFile }?.forEach { world ->
-            val file = File(world,"world_behavior_packs.json")
-            val array = if(file.isFile) runCatching { JSONArray(file.readText(Charsets.UTF_8)) }.getOrDefault(JSONArray()) else JSONArray()
-            if ((0 until array.length()).none { array.optJSONObject(it)?.optString("pack_id")==header.getString("uuid") }) {
-                array.put(JSONObject().put("pack_id",header.getString("uuid")).put("version",header.getJSONArray("version")))
-                file.writeText(array.toString(2),Charsets.UTF_8)
+    private fun installResourcePack(
+        root: File,
+        id: String,
+        sourceManifest: JSONObject,
+        entries: List<Pair<ZipEntry, String>>,
+        zip: ZipFile
+    ) {
+        val packs = File(root, "resource_packs")
+        check(packs.isDirectory || packs.mkdirs()) { "Could not create resource_packs." }
+        val target = File(packs, "nexus-$id").canonicalFile
+        require(target.path.startsWith(packs.canonicalPath + File.separator)) { "Unsafe resource pack path." }
+        require(!target.exists()) { "A resource pack for $id is already installed." }
+        val staging = File(packs, ".nexus-$id-\${UUID.randomUUID()}").canonicalFile
+        check(staging.mkdirs()) { "Could not create resource-pack staging directory." }
+        try {
+            entries.forEach { (entry, path) ->
+                val relative = safe(path.removePrefix("assets/"))
+                if (relative.isNotBlank()) copy(zip, entry, File(staging, relative), staging)
+            }
+            writeTextureAtlas(entries, staging, "blocks", "terrain_texture.json")
+            writeTextureAtlas(entries, staging, "items", "item_texture.json")
+            val packId = uuid("resources:$id")
+            writeJson(File(staging, "manifest.json"), JSONObject()
+                .put("format_version", 2)
+                .put("header", JSONObject()
+                    .put("name", sourceManifest.optString("name", id) + " · Nexus Resources")
+                    .put("description", sourceManifest.optString("description", "Nexus BDMod resources"))
+                    .put("uuid", packId).put("version", versionArray()).put("min_engine_version", JSONArray().put(1).put(21).put(80)))
+                .put("modules", JSONArray().put(JSONObject()
+                    .put("type", "resources").put("uuid", uuid("resource-module:$id")).put("version", versionArray()))))
+            check(staging.renameTo(target)) { "Could not finalize resource pack." }
+            activate(root, target, "world_resource_packs.json")
+        } catch (error: Throwable) {
+            staging.deleteRecursively()
+            throw error
+        }
+    }
+
+    private fun writeTextureAtlas(
+        entries: List<Pair<ZipEntry, String>>,
+        packRoot: File,
+        folder: String,
+        atlasName: String
+    ) {
+        val atlasFile = File(packRoot, "textures/$atlasName")
+        val existing = if (atlasFile.isFile) runCatching {
+            JSONObject(atlasFile.readText(Charsets.UTF_8)).optJSONObject("texture_data") ?: JSONObject()
+        }.getOrDefault(JSONObject()) else JSONObject()
+        val candidates = entries.filter { (_, path) ->
+            path.startsWith("assets/textures/$folder/") && path.endsWith(".png", true)
+        }
+        val grouped = candidates.groupBy { File(it.second).nameWithoutExtension }
+        grouped.forEach { (name, files) ->
+            if (files.size == 1 && !existing.has(name) && name.matches(Regex("[A-Za-z0-9_.-]{1,96}"))) {
+                val path = files.single().second.removePrefix("assets/").removeSuffix(".png")
+                existing.put(name, JSONObject().put("textures", path))
+            }
+        }
+        if (existing.length() > 0) {
+            writeJson(atlasFile, JSONObject().put("resource_pack_name", "nexus").put("texture_name", "atlas.$folder").put("padding", 8).put("num_mip_levels", 4).put("texture_data", existing))
+        }
+    }
+
+    private fun activate(root: File, pack: File, activationFile: String) {
+        val header = JSONObject(File(pack, "manifest.json").readText(Charsets.UTF_8)).getJSONObject("header")
+        val worlds = File(root, "minecraftWorlds")
+        worlds.listFiles()?.filter { it.isDirectory && File(it, "level.dat").isFile }?.forEach { world ->
+            val file = File(world, activationFile)
+            val array = if (file.isFile) runCatching { JSONArray(file.readText(Charsets.UTF_8)) }.getOrDefault(JSONArray()) else JSONArray()
+            if ((0 until array.length()).none { array.optJSONObject(it)?.optString("pack_id") == header.getString("uuid") }) {
+                array.put(JSONObject().put("pack_id", header.getString("uuid")).put("version", header.getJSONArray("version")))
+                file.writeText(array.toString(2), Charsets.UTF_8)
             }
         }
     }
