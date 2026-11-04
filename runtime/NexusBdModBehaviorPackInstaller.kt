@@ -187,7 +187,7 @@ object NexusBdModBehaviorPackInstaller {
                     val suggested = id(j, path).substringAfter(':').substringAfterLast('/')
                     val texture = if (suggested in textureNames) suggested else "stone"
                     c.put("minecraft:material_instances", JSONObject().put("*", JSONObject().put("texture", texture).put("render_method", "opaque")))
-                })
+                }
                 JSONObject().put("format_version","1.21.80").put(key,JSONObject()
                     .put("description",JSONObject().put("identifier",id(j,path)).put("menu_category",JSONObject().put("category","construction")))
                     .put("components",c))
