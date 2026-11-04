@@ -334,7 +334,23 @@ private val bedrockVersionCatalogue = listOf(
     BedrockVersionEntry("1.21.0.26", "Preview", "APKSum archive", "Preview build", "https://www.apksum.com/download/com.mojang.minecraftpe_1.21.0.26_free"),
     BedrockVersionEntry("1.21.0.21", "Preview", "APKSum archive", "Preview build", "https://www.apksum.com/download/com.mojang.minecraftpe_1.21.0.21_free"),
     BedrockVersionEntry("1.18.32.02", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.18.32.02_free"),
-    BedrockVersionEntry("1.17.41.01", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.17.41.01_free")
+    BedrockVersionEntry("1.17.41.01", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.17.41.01_free"),
+    BedrockVersionEntry("1.16.221.01", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.16.221.01_free"),
+    BedrockVersionEntry("1.16.210.05", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.16.210.05_free"),
+    BedrockVersionEntry("1.16.201.02", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.16.201.02_free"),
+    BedrockVersionEntry("1.16.100.04", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.16.100.04_free"),
+    BedrockVersionEntry("1.16.40.02", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.16.40.02_free"),
+    BedrockVersionEntry("1.16.20.03", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.16.20.03_free"),
+    BedrockVersionEntry("1.16.0.02", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.16.0.02_free"),
+    BedrockVersionEntry("1.14.60.05", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.14.60.05_free"),
+    BedrockVersionEntry("1.14.30.02", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.14.30.02_free"),
+    BedrockVersionEntry("1.13.0.34", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.13.0.34_free"),
+    BedrockVersionEntry("1.12.1.1", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.12.1.1_free"),
+    BedrockVersionEntry("1.11.4.2", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.11.4.2_free"),
+    BedrockVersionEntry("1.10.0.7", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.10.0.7_free"),
+    BedrockVersionEntry("1.9.0.15", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.9.0.15_free"),
+    BedrockVersionEntry("1.8.0.24", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.8.0.24_free"),
+    BedrockVersionEntry("1.7.0.13", "Release", "APKSum archive", "Legacy release", "https://www.apksum.com/download/com.mojang.minecraftpe_1.7.0.13_free")
 )
 
 private const val VERSION_ARCHIVE_URL = "https://play.google.com/store/apps/details?id=com.mojang.minecraftpe"
@@ -658,64 +674,33 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
         }
 
         entries.forEach { entry ->
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Surface1).padding(15.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Surface1).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Minecraft ${entry.version}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("${entry.channel} · ${entry.releaseDate}", color = Muted, fontSize = 11.sp)
-                    }
-                    Text(entry.note.uppercase(), color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                }
+                Text(entry.version, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Button(
                     onClick = { installVersion(entry) },
                     enabled = downloadingVersion == null,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(11.dp),
+                    shape = RoundedCornerShape(9.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Red)
                 ) {
                     if (downloadingVersion == entry.version) {
                         CircularProgressIndicator(
                             progress = downloadProgress / 100f,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
                             color = Color.White
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (downloadProgress > 0) "Downloading… $downloadProgress%" else "Resolving download…")
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (downloadProgress > 0) "$"+"{downloadProgress}%" else "…")
                     } else {
-                        Icon(Icons.Default.Download, null)
-                        Spacer(Modifier.width(7.dp))
-                        Text("Install version")
+                        Text("DOWNLOAD", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                Text(
-                    "Downloads into Nexus's private storage and opens the runtime's isolated-profile importer. The APK is not installed through Android's package installer.",
-                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp
-                )
             }
-        }
-
-        importMessage?.let {
-            Text(it, color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
-        }
-        launchInfo?.let {
-            Text(it, color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
-            TextButton(onClick = { launchInfo = null }) { Text("Dismiss") }
-        }
-
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Surface2.copy(alpha = .65f)).padding(15.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Text("ABOUT THE DOWNLOAD SOURCE", fontSize = 10.sp, color = Red, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text("Google Play is the official source for the current Android release, but it does not provide a public version-by-version APK archive. Nexus can download listed archive versions into private storage when the provider exposes a direct APK link. If a provider requires interactive verification or has no direct file link, use the single Import APK option. Nexus does not host Minecraft game files.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
-            TextButton(onClick = {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_RELEASE_NOTES_URL))) }
-            }) { Text("View official Minecraft release notes") }
-            Text("The embedded LeviLaunchroid runtime imports and extracts APKs into internal version profiles and loads compatible native libraries without installing each game version through Android. It checks signer lineage against the installed Play Store copy where applicable; XAPK bundles are not supported.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
         }
     }
 }
