@@ -4,7 +4,7 @@
 
 Nexus must ship as **one installed app / one APK**. The version catalogue, provider/download UI, profile manager, BedLoader, and Bedrock runtime belong inside that same app. A version's APK is an input artifact, not a second app to install with Android's package installer. Nexus should verify the source package, extract supported APK/split contents into an isolated profile, and launch that profile through the embedded Bedrock runtime. The user's separately installed Minecraft app must remain untouched.
 
-The manual build workflow now has a merge step (`scripts/merge_nexus_launcher.py`) that copies the Nexus Compose UI, BedLoader tools and icon resources into the pinned runtime project, sets the final application ID to `com.nexuslauncher`, and makes the Nexus activity the APK's launcher activity. The launcher then opens the runtime activity inside that same package. This is the intended one-app build path, but it has **not yet been compiled or tested on a device**.
+The manual build workflow merges the Nexus Compose UI, BedLoader tools and icon resources into the pinned runtime project, sets the final application ID to `com.nexuslauncher`, and makes the Nexus activity the APK's launcher activity. Nexus lists imported profiles itself and calls the embedded `MinecraftLauncher` API to launch the selected profile; the runtime activity is used as an internal import host and returns to Nexus after import. This is the intended one-app path, but it has **not yet been compiled or tested on a device**.
 
 ## Provider decision
 
