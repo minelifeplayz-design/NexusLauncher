@@ -119,9 +119,9 @@ class BdModProjectCompilerTest {
         val project = BdModProjectCompiler.createStarterProject(temporaryFolder.newFolder("workspace"))
         val effect = File(project, "rendering/effects/portal-ripple.json")
         assertTrue(effect.isFile)
-        assertTrue(effect.readText().contains("\\"scope\\": \\"mod_local\\""))
-        assertTrue(effect.readText().contains("\\"target\\": \\"portal_surface\\""))
-        assertTrue(effect.readText().contains("\\"enabledByDefault\\": false"))
+        assertTrue(effect.readText().contains(""" "scope": "mod_local" """.trim()))
+        assertTrue(effect.readText().contains(""" "target": "portal_surface" """.trim()))
+        assertTrue(effect.readText().contains(""" "enabledByDefault": false """.trim()))
         assertTrue(BdModProjectCompiler.inspectProject(project).fileCount >= 5)
     }
 
