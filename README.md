@@ -17,7 +17,7 @@ Nexus is a mobile-first Android launcher and modding workspace for a future exte
 - Import the same Minecraft APK more than once into the Bedrock Client, assigning a different unique profile ID to each isolated game instance.
 - Route APK/APKS imports from the companion launcher to the real Bedrock Client profile importer.
 - Install explicitly permissioned, ABI-specific native `.bdmod` modules into a selected game profile; the client native loader loads compatible modules on the next launch.
-- GitHub Actions builds the launcher shell and the separate LeviLaunchroid-based client APK.
+- GitHub Actions builds two separate Android debug APKs: `Nexus-Launcher-debug.apk` (the companion launcher/modding workspace) and the LeviLaunchroid-based Nexus Bedrock Client (the game runtime). The launcher job runs unit tests and verifies the APK archive before uploading it.
 
 ## Modding documentation
 
@@ -44,4 +44,4 @@ The launcher shell requires JDK 17 and Gradle 8.9:
 gradle testDebugUnitTest assembleDebug
 ```
 
-GitHub Actions is configured for pushes to `main` and `feature/**`. Debug APKs are for testing and are not release-signed. Do not commit signing keys or private credentials.
+GitHub Actions is configured for pushes to `main` and `feature/**`. Download the `nexus-launcher-shell-debug-apk` and `nexus-bedrock-client-debug-apk` artifacts from a successful run, then extract and install the APKs separately. Debug APKs are for device testing and are not Play Store release builds. Do not commit signing keys or private credentials.

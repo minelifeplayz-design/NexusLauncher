@@ -269,7 +269,7 @@ private data class BedrockVersionEntry(
 )
 
 private val bedrockVersionCatalogue = listOf(
-    BedrockVersionEntry("26.60", "Release", "23 Oct 2026", "Latest stable listing"),
+    BedrockVersionEntry("26.60", "Release", "27 Oct 2026", "Latest stable listing"),
     BedrockVersionEntry("26.70.21", "Preview", "20 Oct 2026", "Preview build"),
     BedrockVersionEntry("26.70.20", "Preview", "13 Oct 2026", "Preview build"),
     BedrockVersionEntry("26.52", "Release", "25 Sep 2026", "Stable release"),
@@ -1001,7 +1001,7 @@ private fun BuilderScreen() {
             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Text(
-            "Compiled native extensions are not yet executable through the Bedrock runtime. The current package validator intentionally blocks native binary payloads until a trusted, ABI-aware runtime loader is implemented.",
+            "Precompiled native modules can be packaged when nexus.json declares native.code and maps each shared library to a supported ABI. The Nexus Bedrock Client asks for permission and installs the selected module into a game profile; compatible modules load on the next launch. This builder does not include an on-device NDK/Clang compiler, so native source must be compiled separately with the pinned client SDK. JavaScript game-event bridging, live data registries and shader rendering remain separate runtime integrations.",
             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
         )
     }
@@ -1010,6 +1010,10 @@ private fun BuilderScreen() {
 @Composable
 private fun SettingsScreen() {
     val context = LocalContext.current
+    val appVersion = remember(context) {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+            .getOrNull() ?: "unknown"
+    }
     val capabilities = remember { AndroidInstalledMinecraftBridge.capabilities(context) }
     val modules = remember { NexusFeatureRegistry.all() }
     Page {
@@ -1017,7 +1021,7 @@ private fun SettingsScreen() {
         Title("Settings")
         Text("Configure how Nexus will work.", color = Muted, fontSize = 14.sp)
         Text("GENERAL", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        Quick(Icons.Default.DarkMode, "Appearance", "Dark charcoal theme") {}
+        SettingInfo(Icons.Default.DarkMode, "Appearance", "Dark charcoal theme is active in this build.")
         Text("GAME EXTENSION API  ·  v$NEXUS_GAME_EXTENSION_API", color = Red, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         Text(
             "Feature modules can be added through NexusFeatureRegistry. Each module declares the game capabilities it needs; Nexus keeps it unavailable until a compatible runtime actually supplies them.",
@@ -1048,10 +1052,29 @@ private fun SettingsScreen() {
             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
         )
         Text("ACCOUNT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        Quick(Icons.Default.Person, "Nexus account", "Cloud account connection coming later") {}
+        SettingInfo(Icons.Default.Person, "Nexus account", "No account is connected in this offline launcher build.")
         Text("ABOUT", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        Quick(Icons.Default.Info, "Version", "0.1.0 • Development build") {}
+        SettingInfo(Icons.Default.Info, "Version", "$appVersion · Android companion build") {}
         Text("Saved optimization profiles are not yet applied inside Minecraft. A runtime/settings adapter is required.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun SettingInfo(icon: ImageVector, title: String, description: String) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Surface1).padding(15.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Surface2),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = Red)
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(description, color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
+        }
     }
 }
 

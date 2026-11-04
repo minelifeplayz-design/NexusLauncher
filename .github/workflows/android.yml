@@ -27,10 +27,31 @@ jobs:
           gradle-version: "8.9"
       - name: Run SDK unit tests and build debug APK
         run: gradle testDebugUnitTest assembleDebug
+      - name: Verify and stage launcher APK
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          mkdir -p dist
+          cp "$apk" dist/Nexus-Launcher-debug.apk
+          python3 - <<'PY'
+          import zipfile
+
+          path = "dist/Nexus-Launcher-debug.apk"
+          with zipfile.ZipFile(path) as apk:
+              required = {"AndroidManifest.xml", "classes.dex", "resources.arsc"}
+              missing = required.difference(apk.namelist())
+              if missing:
+                  raise SystemExit("APK is missing required entries: " + ", ".join(sorted(missing)))
+              corrupt = apk.testzip()
+              if corrupt:
+                  raise SystemExit("APK ZIP integrity check failed at: " + corrupt)
+          print("Launcher APK archive verified: " + path)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: nexus-launcher-shell-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: dist/Nexus-Launcher-debug.apk
           if-no-files-found: error
 
   bedrock-client:
