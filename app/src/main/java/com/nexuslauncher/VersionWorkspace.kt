@@ -214,7 +214,7 @@ internal fun VersionWorkspace(version: String, onBack: () -> Unit, onOpenLibrary
                             context.startActivity(intent)
                             message = "Settings sent to Nexus runtime. They will be written to the matching Minecraft profile."
                         }.onFailure {
-                            message = "Could not open Nexus runtime. Install the client APK and import this Minecraft version first."
+                            message = "Could not open the embedded runtime. Import this Minecraft version first."
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
