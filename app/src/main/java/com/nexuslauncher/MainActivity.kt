@@ -589,8 +589,16 @@ private fun VersionsScreen(onOpenModLibrary: (String, String) -> Unit) {
                             Text("Version ${profile.versionCode} · ID ${profile.directoryName}", color = Muted, fontSize = 10.sp)
                             if (profile.needsRepair) Text("Needs repair", color = Red, fontSize = 10.sp)
                         }
-                        Button(onClick = { playProfile(profile) }, enabled = !profile.needsRepair) {
-                            Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("Play")
+                        Button(onClick = {
+                            if (profile.needsRepair) {
+                                (context as? Activity)?.let { VersionManager.attemptRepairLibs(it, profile) }
+                            } else {
+                                playProfile(profile)
+                            }
+                        }) {
+                            Icon(if (profile.needsRepair) Icons.Default.Build else Icons.Default.PlayArrow, null)
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (profile.needsRepair) "Repair" else "Play")
                         }
                     }
                 }
