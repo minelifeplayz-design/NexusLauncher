@@ -957,8 +957,8 @@ private fun BuilderScreen() {
                 val result = runCatching {
                     withContext(Dispatchers.IO) {
                         val target = File(context.filesDir, "bdmod-projects/import-" + System.currentTimeMillis())
-                        BdModProjectCompiler.importProjectZip(context, uri, target)
-                        target to BdModProjectCompiler.inspectProject(target)
+                        val root = BdModProjectCompiler.importProjectZip(context, uri, target)
+                        root to BdModProjectCompiler.inspectProject(root)
                     }
                 }
                 result.onSuccess { (root, summary) ->
