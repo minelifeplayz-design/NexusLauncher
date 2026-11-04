@@ -58,7 +58,6 @@ private const val NEXUS_RUNTIME_PACKAGE = "com.nexuslauncher"
 private const val NEXUS_IMPORT_ACTION = "com.nexuslauncher.IMPORT_MINECRAFT_APK"
 private const val NEXUS_BDMOD_IMPORT_ACTION = "com.nexuslauncher.IMPORT_BDMOD"
 private const val NEXUS_RUNTIME_MAIN_ACTIVITY = "org.levimc.launcher.ui.activities.MainActivity"
-private const val NEXUS_CLIENT_BUILDS_URL = "https://github.com/minelifeplayz-design/NexusLauncher/actions/workflows/android.yml?query=branch%3Afeature%2Fbedrock-runtime-integration"
 private const val LEGACY_APK_ARCHIVE_URL = "https://www.apksum.com/app/minecraft/com.mojang.minecraftpe"
 
 class MainActivity : ComponentActivity() {
@@ -91,16 +90,10 @@ private fun NexusApp() {
     var modTargetVersion by remember { mutableStateOf<String?>(null) }
     var modTargetMode by remember { mutableStateOf("traditional") }
     val launchBedrockClient: () -> Unit = {
-        val intent = context.packageManager.getLaunchIntentForPackage(NEXUS_RUNTIME_PACKAGE)
-        if (intent != null) {
-            runCatching { context.startActivity(intent) }
-                .onFailure { Toast.makeText(context, "Could not open the Nexus runtime.", Toast.LENGTH_LONG).show() }
-        } else {
-            runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(NEXUS_CLIENT_BUILDS_URL)))
-            }.onFailure {
-                Toast.makeText(context, "Open the NexusLauncher GitHub Actions page to download the Bedrock runtime APK.", Toast.LENGTH_LONG).show()
-            }
+        runCatching {
+            context.startActivity(Intent().setClassName(context, NEXUS_RUNTIME_MAIN_ACTIVITY))
+        }.onFailure {
+            Toast.makeText(context, "Could not open the embedded Bedrock runtime: ${it.message ?: "unknown error"}", Toast.LENGTH_LONG).show()
         }
     }
     Scaffold(containerColor = Bg, bottomBar = {
