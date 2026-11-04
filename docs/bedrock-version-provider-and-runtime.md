@@ -4,18 +4,18 @@
 
 Nexus must ship as **one installed app / one APK**. The version catalogue, provider/download UI, profile manager, BedLoader, and Bedrock runtime belong inside that same app. A version's APK is an input artifact, not a second app to install with Android's package installer. Nexus should verify the source package, extract supported APK/split contents into an isolated profile, and launch that profile through the embedded Bedrock runtime. The user's separately installed Minecraft app must remain untouched.
 
-The current branch is still transitional: it has a launcher package (`com.nexuslauncher`) and a separate runtime package (`com.nexuslauncher.client`) connected by intents. That is not yet compliant with the single-app requirement. The implementation milestone is to merge the launcher UI and runtime activity/native loading path into one application ID, manifest, launcher activity, and APK, while retaining per-version profile directories and data isolation. Do not enable the final Install/Play flow until the merged runtime can launch a supported version.
+The manual build workflow now has a merge step (`scripts/merge_nexus_launcher.py`) that copies the Nexus Compose UI, BedLoader tools and icon resources into the pinned runtime project, sets the final application ID to `com.nexuslauncher`, and makes the Nexus activity the APK's launcher activity. The launcher then opens the runtime activity inside that same package. This is the intended one-app build path, but it has **not yet been compiled or tested on a device**.
 
 ## Provider decision
 
 Nexus currently uses two sources for two different jobs:
 
 - Official Minecraft release notes are the reference for release naming and release history: https://feedback.minecraft.net/hc/en-us/sections/360001186971
-- GetMCPE is a third-party archive that lists Android APK releases and preview builds: https://getmcpe.com/
+- APKSum is a third-party archive with Android APK version pages across recent and older release branches: https://www.apksum.com/app/minecraft/com.mojang.minecraftpe
 
 GetMCPE is not a Mojang/Microsoft distribution service. Nexus therefore opens the archive in the user's browser and does not re-host, proxy, or claim to authenticate its game files. A future direct-download adapter requires a stable documented endpoint and written permission or clear redistribution rights before Nexus automates downloads from that host.
 
-The in-app list is a curated starter catalogue, not a promise that every historical Android package exists or is compatible. Platform-specific package availability and device ABI still need checking.
+The app parses the APKSum archive page for version-specific download-page URLs when online and keeps a curated set of exact version pages as an offline fallback. These are **provider pages**, not guaranteed direct binary URLs; the user still downloads the file on the provider page and imports it into Nexus. Archive entries, device ABI, signer lineage, and runtime compatibility must be checked per build.
 
 ## Managed APK import in this prototype
 
@@ -29,7 +29,7 @@ The APK remains inside Nexus storage. This prototype does not install it over th
 
 ## Runtime research candidate
 
-LeviLaunchroid (https://github.com/LiteLDev/LeviLaunchroid) is the strongest open-source Android reference found for the requested architecture. Its repository is Apache-2.0 licensed and its documentation describes importing official Minecraft APKs into isolated launcher instances without installing each version system-wide. Its published Android instructions still require a legitimate Google Play Minecraft installation and ARM64 hardware. It is a reference/integration candidate, not a dependency already integrated into Nexus.
+LeviLaunchroid (https://github.com/LiteLDev/LeviLaunchroid) is pinned as the runtime source in the manual build workflow. It is Apache-2.0 licensed; preserve its notices and the other bundled/submodule licences. Its runtime still requires ARM64 hardware and a legitimate Google Play Minecraft copy for the signer-lineage check. The merge path is code-complete enough to attempt a build, but not yet build- or device-verified.
 
 Before adopting or porting it, Nexus should review the current source, all bundled/submodule licenses, signature checks, supported Minecraft builds, account handling, and native ABI requirements. Preserve the required Apache-2.0 notices if any code is reused.
 
