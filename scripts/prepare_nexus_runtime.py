@@ -376,12 +376,12 @@ object NexusBdModImporter {
                 if (name.isEmpty()) return@forEach
                 require(names.add(name)) { "BDMod contains a duplicate path: " + name }
                 if (!entry.isDirectory) {
-                    if (entry.size >= 0) {
-                        expanded += entry.size
-                        require(expanded <= MAX_EXPANDED_BYTES) { "BDMod exceeds the expanded-size limit." }
-                    }
+                    require(entry.size >= 0L) { "BDMod contains an entry with an unknown expanded size." }
+                    expanded += entry.size
+                    require(expanded <= MAX_EXPANDED_BYTES) { "BDMod exceeds the expanded-size limit." }
                     val lower = name.lowercase()
                     if (lower.endsWith(".so")) {
+                        require(entry.size in 1..MAX_NATIVE_BYTES) { "A native library must be 1..64 MB." }
                         require(name.startsWith("native/") && name.split('/').size >= 3) {
                             "Native libraries must be under native/<abi>/."
                         }
@@ -419,6 +419,7 @@ object NexusBdModImporter {
                 ?: throw IllegalArgumentException("This BDMod has no compiled native module. Script/data-only mods cannot yet change live gameplay.")
             val abiEntries = native.optJSONObject("entries")
                 ?: throw IllegalArgumentException("native.entries must map device ABIs to .so paths.")
+            require(abiEntries.length() in 1..4) { "Declare between one and four native ABI entries." }
             val declaredPaths = linkedSetOf<String>()
             val declaredAbis = mutableListOf<String>()
             val keys = abiEntries.keys()
@@ -436,7 +437,7 @@ object NexusBdModImporter {
             require(declaredPaths == nativePaths) { "Every native .so must be declared exactly once in nexus.json." }
             val activeAbi = Build.SUPPORTED_ABIS.firstOrNull { it in declaredAbis }
                 ?: throw IllegalArgumentException("This BDMod has no native build for this device. Available: " + declaredAbis.joinToString())
-            val entryPath = abiEntries.getString(activeAbi)
+            val entryPath = normalize(abiEntries.getString(activeAbi))
             val libraryEntry = zip.getEntry(entryPath)
                 ?: throw IllegalArgumentException("Native module file is missing.")
             require(!libraryEntry.isDirectory && libraryEntry.size in 1..MAX_NATIVE_BYTES) {
@@ -542,9 +543,13 @@ object NexusBdModImporter {
 
     private fun normalize(raw: String): String {
         require(raw.isNotBlank() && !raw.startsWith("/") && !raw.contains('\\')) { "Unsafe BDMod path." }
-        val parts = raw.split('/').filter { it.isNotEmpty() }
-        require(parts.none { it == "." || it == ".." }) { "BDMod path traversal is not allowed." }
-        return parts.joinToString("/") + if (raw.endsWith("/") && parts.isNotEmpty()) "/" else ""
+        val directory = raw.endsWith("/")
+        val value = if (directory) raw.dropLast(1) else raw
+        val parts = value.split('/')
+        require(parts.none { it.isBlank() || it == "." || it == ".." }) {
+            "BDMod path traversal or empty path segments are not allowed."
+        }
+        return parts.joinToString("/") + if (directory) "/" else ""
     }
 }
 """, encoding="utf-8")
