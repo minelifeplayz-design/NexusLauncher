@@ -31,6 +31,7 @@ class BdModEngine(
         val descriptor: BdModPackage.Descriptor,
         val directory: File,
         val content: NexusContentRegistry,
+        val dimensions: List<NexusDimensionDefinition>,
         val lifecycle: NexusModLifecycle,
         val loadedScripts: List<String>,
         val warnings: List<String> = emptyList()
@@ -89,6 +90,7 @@ class BdModEngine(
         val manifest = JSONObject(File(root, BdModPackage.INDEX_FILE).readText(Charsets.UTF_8))
         validateStructure(root, manifest)
         val content = parseContent(root)
+        val dimensions = parseDimensions(root)
         val requested = descriptor.capabilities.toSet()
         val implemented = host.implementedCapabilities().map { it.id }.toSet()
         val unsupported = requested - implemented
@@ -116,7 +118,7 @@ class BdModEngine(
             runCatching { host.disable(descriptor.id, failure.message ?: "Entrypoint failed") }
             throw IllegalArgumentException("Mod '${descriptor.id}' failed during script initialization: ${failure.message}", failure)
         }
-        val result = InstalledMod(descriptor, root, content, host.status(descriptor.id)?.lifecycle ?: NexusModLifecycle.FAILED, loadedScripts)
+        val result = InstalledMod(descriptor, root, content, dimensions, host.status(descriptor.id)?.lifecycle ?: NexusModLifecycle.FAILED, loadedScripts)
         loaded[descriptor.id] = result
         result
     }
@@ -155,6 +157,19 @@ class BdModEngine(
                 }
             }
         }
+    }
+
+    private fun parseDimensions(root: File): List<NexusDimensionDefinition> {
+        val directory = File(root, "data/dimensions")
+        if (!directory.exists()) return emptyList()
+        require(directory.isDirectory) { "data/dimensions must be a directory." }
+        val definitions = directory.walkTopDown()
+            .filter { it.isFile && it.extension.equals("json", true) }
+            .map { NexusDimensionDefinition.fromNexusJson(it.readText(Charsets.UTF_8)) }
+            .toList()
+        require(definitions.size <= BdModPackage.MAX_DIMENSIONS) { "A mod may declare at most 64 dimensions." }
+        require(definitions.map { it.id }.distinct().size == definitions.size) { "Duplicate dimension IDs in mod." }
+        return definitions
     }
 
     private fun parseContent(root: File): NexusContentRegistry {
