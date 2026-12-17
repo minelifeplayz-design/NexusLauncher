@@ -3,7 +3,6 @@ package com.nexuslauncher
 import android.content.Context
 import android.app.Activity
 import android.content.pm.PackageManager
-import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -223,7 +222,7 @@ private fun HomeScreen(onVersions: () -> Unit, onMods: () -> Unit) {
                                 null,
                                 true,
                                 GAME_PACKAGE,
-                                Build.SUPPORTED_ABIS.joinToString(",")
+                                MinecraftLauncher.getRuntimeAbi()
                             ).apply {
                                 // Keep game data inside Nexus-owned profile storage.
                                 versionIsolation = true
