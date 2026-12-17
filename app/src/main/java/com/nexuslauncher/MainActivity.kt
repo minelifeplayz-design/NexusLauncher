@@ -57,10 +57,24 @@ private enum class Destination(val label: String, val icon: ImageVector) {
 }
 
 class MainActivity : ComponentActivity() {
+    private var announcedFirstDraw = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         setContent { NexusTheme { NexusApp() } }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        if (!announcedFirstDraw && intent.getBooleanExtra(
+                "org.levimc.launcher.extra.CLOSE_RESTART_ACTIVITY_ON_FIRST_DRAW", false
+            )
+        ) {
+            announcedFirstDraw = true
+            sendBroadcast(Intent("org.levimc.launcher.action.MAIN_ACTIVITY_FIRST_DRAWN").setPackage(packageName))
+            intent.removeExtra("org.levimc.launcher.extra.CLOSE_RESTART_ACTIVITY_ON_FIRST_DRAW")
+        }
     }
 }
 
