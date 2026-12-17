@@ -160,7 +160,7 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
                     true
                 } catch (first: Throwable) {
                     try {
-                        val gxcore = File(getAppContext().applicationInfo.nativeLibraryDir, "libgxcore.so")
+                        val gxcore = java.io.File(getAppContext().applicationInfo.nativeLibraryDir, "libgxcore.so")
                         if (!gxcore.isFile) throw first
                         System.load(gxcore.absolutePath)
                         gxcoreLoaded = true
