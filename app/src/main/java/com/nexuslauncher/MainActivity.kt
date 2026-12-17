@@ -270,7 +270,7 @@ private fun VersionsScreen() {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("Choose an APK you are licensed to use. Nexus will copy it into private storage.") }
     var busy by remember { mutableStateOf(false) }
-    var imported by remember { mutableStateOf<List<String>>(File(context.filesDir, "versions").listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()) }
+    var imported by remember { mutableStateOf<List<String>>(File(LauncherProfileStore.active(context).root, "versions").listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             busy = true
@@ -280,7 +280,7 @@ private fun VersionsScreen() {
                     withContext(Dispatchers.IO) {
                         val name = displayName(context, uri)
                         require(name.endsWith(".apk", true)) { "Please select a single .apk file." }
-                        val folder = File(context.filesDir, "versions").apply { mkdirs() }
+                        val folder = File(LauncherProfileStore.active(context).root, "versions").apply { mkdirs() }
                         val target = File(folder, name.substringBeforeLast(".").replace(Regex("[^A-Za-z0-9._-]"), "_") + ".apk")
                         context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
                             ?: error("Android could not open this file.")
@@ -295,7 +295,7 @@ private fun VersionsScreen() {
                 }
                 busy = false
                 result.onSuccess { saved ->
-                    imported = File(context.filesDir, "versions").listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()
+                    imported = File(LauncherProfileStore.active(context).root, "versions").listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()
                     status = "Imported $saved successfully. It is stored only; the isolated Minecraft runtime is not implemented yet."
                 }.onFailure { status = "Import failed: ${it.message}" }
             }
@@ -340,7 +340,7 @@ private fun ModsScreen() {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("BDMod files can be collected here. Game injection and activation are not connected yet.") }
     var busy by remember { mutableStateOf(false) }
-    var mods by remember { mutableStateOf<List<String>>(File(context.filesDir, "mods").listFiles()?.filter { it.isFile && it.extension.equals("bdmod", true) }?.map { it.name } ?: emptyList()) }
+    var mods by remember { mutableStateOf<List<String>>(File(LauncherProfileStore.active(context).root, "mods").listFiles()?.filter { it.isFile && it.extension.equals("bdmod", true) }?.map { it.name } ?: emptyList()) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             busy = true
@@ -349,7 +349,7 @@ private fun ModsScreen() {
                     withContext(Dispatchers.IO) {
                         val name = displayName(context, uri)
                         require(name.endsWith(".bdmod", true)) { "Select a .bdmod package." }
-                        val folder = File(context.filesDir, "mods").apply { mkdirs() }
+                        val folder = File(LauncherProfileStore.active(context).root, "mods").apply { mkdirs() }
                         val target = File(folder, name.substringBeforeLast(".").replace(Regex("[^A-Za-z0-9._-]"), "_") + ".bdmod")
                         context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
                             ?: error("Android could not open this file.")
@@ -358,7 +358,7 @@ private fun ModsScreen() {
                 }
                 busy = false
                 result.onSuccess {
-                    mods = File(context.filesDir, "mods").listFiles()?.filter { it.isFile && it.extension.equals("bdmod", true) }?.map { it.name } ?: emptyList()
+                    mods = File(LauncherProfileStore.active(context).root, "mods").listFiles()?.filter { it.isFile && it.extension.equals("bdmod", true) }?.map { it.name } ?: emptyList()
                     status = "Stored $it. It is not loaded into Minecraft because the BDMod runtime bridge is not implemented."
                 }.onFailure { status = "Import failed: ${it.message}" }
             }
