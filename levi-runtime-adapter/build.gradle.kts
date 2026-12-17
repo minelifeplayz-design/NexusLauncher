@@ -185,11 +185,11 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
         val guardNew = "throw new IOException(\"Failed to load native image preparation: \" + NativeBridgeHelper.getGxCoreLoadError());"
         val restartImportOld = "import org.levimc.launcher.ui.activities.MainActivity"
         val restartIntentOld = "Intent(this, MainActivity::class.java)"
-        val restartIntentNew = 'Intent().setClassName(packageName, "com.nexuslauncher.MainActivity")'
+        val restartIntentNew = """Intent().setClassName(packageName, "com.nexuslauncher.MainActivity")"""
         val legacyIntentOld = "Intent(context, MainActivity::class.java)"
-        val legacyIntentNew = 'Intent().setClassName(context.packageName, "com.nexuslauncher.MainActivity")'
-        val appNameOld = '<string name="app_name">LeviLauncher</string>'
-        val appNameNew = '<string name="app_name">NexusLauncher</string>'
+        val legacyIntentNew = """Intent().setClassName(context.packageName, "com.nexuslauncher.MainActivity")"""
+        val appNameOld = """<string name="app_name">LeviLauncher</string>"""
+        val appNameNew = """<string name="app_name">NexusLauncher</string>"""
         if (loadingActivityText.contains(loadingAccentOld)) loadingActivityText = loadingActivityText.replace(loadingAccentOld, loadingAccentNew)
         if (restartActivityText.contains(restartAccentOld)) restartActivityText = restartActivityText.replace(restartAccentOld, restartAccentNew)
         if (nativeBridgeText.contains(gxFieldOld)) nativeBridgeText = nativeBridgeText.replace(gxFieldOld, gxFieldNew)
