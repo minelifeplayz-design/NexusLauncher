@@ -147,14 +147,14 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
         val loadingAccentNew = """        val accent = ContextCompat.getColor(this, R.color.primary)"""
         val restartAccentOld = "        val accent = PersonalizationManager(this).getAccentColor()"
         val restartAccentNew = "        val accent = ContextCompat.getColor(this, R.color.primary)"
-        val gxLoadOld = `                try {
+        val gxLoadOld = """                try {
                     System.loadLibrary("gxcore")
                     gxcoreLoaded = true
                     true
                 } catch (_: Throwable) {
                     false
-                }`
-        val gxLoadNew = `                try {
+                }"""
+        val gxLoadNew = """                try {
                     System.loadLibrary("gxcore")
                     gxcoreLoaded = true
                     true
@@ -166,20 +166,21 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
                         gxcoreLoaded = true
                         true
                     } catch (fallback: Throwable) {
-                        gxcoreLoadError = "System.loadLibrary: ${first.javaClass.simpleName}: ${first.message}; absolute load: ${fallback.javaClass.simpleName}: ${fallback.message}"
-                        android.util.Log.e("NativeBridgeHelper", "Unable to load gxcore: ${'gxcoreLoadError", fallback)}gxcoreLoadError", fallback)
+                        gxcoreLoadError = "System.loadLibrary: " + first.javaClass.simpleName + ": " + first.message + "; absolute load: " + fallback.javaClass.simpleName + ": " + fallback.message
+                        android.util.Log.e("NativeBridgeHelper", "Unable to load gxcore: " + gxcoreLoadError, fallback)
                         false
                     }
-                }`
-        val gxFieldOld = `    @Volatile
-    private var gxcoreLoaded = false`
-        val gxFieldNew = `    @Volatile
+                }"""
+        val gxFieldOld = """    @Volatile
+    private var gxcoreLoaded = false"""
+        val gxFieldNew = """    @Volatile
     private var gxcoreLoaded = false
     @Volatile
     private var gxcoreLoadError: String? = null
 
     @JvmStatic
-    fun getGxCoreLoadError(): String = gxcoreLoadError ?: "No gxcore load error was recorded"`
+    fun getGxCoreLoadError(): String = gxcoreLoadError ?: "No gxcore load error was recorded"
+        """
         val guardOld = "throw new IOException(\"Failed to load native image preparation\");"
         val guardNew = "throw new IOException(\"Failed to load native image preparation: \" + NativeBridgeHelper.getGxCoreLoadError());"
         val restartImportOld = "import org.levimc.launcher.ui.activities.MainActivity"
