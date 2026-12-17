@@ -251,7 +251,7 @@ private fun HomeScreen(onVersions: () -> Unit, onMods: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Text("PLAY INSTALLED MINECRAFT", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
-                Text("Nexus prepares the installed Play Store game and starts its runtime inside this app. Imported APK versions still need their version-install pipeline.", color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                Text("Nexus starts the installed game inside this app. You can also import a compatible ARM64 APK from Versions.", color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PanelCard {
