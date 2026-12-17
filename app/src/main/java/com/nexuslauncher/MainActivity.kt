@@ -20,6 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -268,7 +270,7 @@ private fun VersionsScreen() {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("Choose an APK you are licensed to use. Nexus will copy it into private storage.") }
     var busy by remember { mutableStateOf(false) }
-    var imported by remember { mutableStateOf(File(context.filesDir, "versions").listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()) }
+    var imported by remember { mutableStateOf<List<String>>(File(context.filesDir, "versions").listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             busy = true
@@ -338,7 +340,7 @@ private fun ModsScreen() {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("BDMod files can be collected here. Game injection and activation are not connected yet.") }
     var busy by remember { mutableStateOf(false) }
-    var mods by remember { mutableStateOf(File(context.filesDir, "mods").listFiles()?.filter { it.isFile && it.extension.equals("bdmod", true) }?.map { it.name } ?: emptyList()) }
+    var mods by remember { mutableStateOf<List<String>>(File(context.filesDir, "mods").listFiles()?.filter { it.isFile && it.extension.equals("bdmod", true) }?.map { it.name } ?: emptyList()) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             busy = true
