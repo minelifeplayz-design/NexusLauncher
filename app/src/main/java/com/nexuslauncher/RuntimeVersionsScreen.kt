@@ -1,6 +1,7 @@
 package com.nexuslauncher
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
@@ -67,8 +68,13 @@ internal fun RuntimeVersionsScreen() {
                                 "Could not create the isolated version directory."
                             }
                             val apk = File(versionDir, "base.apk.levi")
-                            temp.inputStream().use { input ->
-                                apk.outputStream().use { output -> input.copyTo(output) }
+                            try {
+                                temp.inputStream().use { input ->
+                                    apk.outputStream().use { output -> input.copyTo(output) }
+                                }
+                            } catch (error: Exception) {
+                                versionDir.deleteRecursively()
+                                throw error
                             }
                             GameVersion(
                                 versionId,
@@ -99,16 +105,20 @@ internal fun RuntimeVersionsScreen() {
                                 Handler(Looper.getMainLooper()).post {
                                     busy = false
                                     versions = activeVersions()
+                                    if (!success) discardImportedVersion(context, version)
+                                    versions = activeVersions()
                                     status = if (success) {
                                         "${version.versionCode} is prepared and ready to launch."
                                     } else {
-                                        "Minecraft version preparation failed."
+                                        "Minecraft version preparation failed; incomplete files were removed."
                                     }
                                 }
                             }
                             override fun onRepairFailed(e: Exception) {
+                                discardImportedVersion(context, version)
                                 Handler(Looper.getMainLooper()).post {
                                     busy = false
+                                    versions = activeVersions()
                                     status = "Preparation failed: ${e.message ?: e.javaClass.simpleName}"
                                 }
                             }
@@ -150,4 +160,11 @@ internal fun RuntimeVersionsScreen() {
             }
         }
     }
+}
+
+
+private fun discardImportedVersion(context: Context, version: GameVersion) {
+    version.versionDir?.deleteRecursively()
+    MinecraftLauncher.getRuntimeLibDir(context, version.directoryName).deleteRecursively()
+    VersionManager.get(context).reload()
 }
