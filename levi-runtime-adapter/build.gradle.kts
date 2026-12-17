@@ -108,6 +108,8 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
         val gameVersion = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/versions/GameVersion.java")
         val launcher = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftLauncher.java")
         val packageManager = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/minecraft/GamePackageManager.kt")
+        val loadingActivity = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftLoadingActivity.kt")
+        val restartActivity = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftProcessRestarter.kt")
         val gameOld = """        if (isInstalled) return LauncherStorage.INSTALLED_MINECRAFT_PROFILE_ID;
         return LauncherStorage.sanitizeProfileId(directoryName);"""
         val gameNew = """        if (directoryName != null && directoryName.startsWith("nexus_")) {
@@ -132,6 +134,15 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
         var gvText = gameVersion.readText()
         var launcherText = launcher.readText()
         var packageManagerText = packageManager.readText()
+        var loadingActivityText = loadingActivity.readText()
+        var restartActivityText = restartActivity.readText()
+        val loadingAccentOld = """        val configuredAccent = PersonalizationManager(this).getAccentColor()
+        val accent = if (configuredAccent != 0) configuredAccent else ContextCompat.getColor(this, R.color.primary)"""
+        val loadingAccentNew = """        val accent = ContextCompat.getColor(this, R.color.primary)"""
+        val restartAccentOld = "        val accent = PersonalizationManager(this).getAccentColor()"
+        val restartAccentNew = "        val accent = ContextCompat.getColor(this, R.color.primary)"
+        if (loadingActivityText.contains(loadingAccentOld)) loadingActivityText = loadingActivityText.replace(loadingAccentOld, loadingAccentNew)
+        if (restartActivityText.contains(restartAccentOld)) restartActivityText = restartActivityText.replace(restartAccentOld, restartAccentNew)
         if (gvText.contains(gameOld)) gvText = gvText.replace(gameOld, gameNew)
         if (launcherText.contains(launcherOld)) launcherText = launcherText.replace(launcherOld, launcherNew)
         if (launcherText.contains(fakeLibOld)) launcherText = launcherText.replace(fakeLibOld, fakeLibNew)
@@ -140,9 +151,13 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
         check(launcherText.contains(launcherNew)) { "Levi MinecraftLauncher profile-isolation patch did not apply" }
         check(launcherText.contains(fakeLibNew)) { "Levi imported native library path patch did not apply" }
         check(packageManagerText.contains(managerNew)) { "Levi GamePackageManager native library path patch did not apply" }
+        check(loadingActivityText.contains(loadingAccentNew)) { "Nexus loading screen accent patch did not apply" }
+        check(restartActivityText.contains(restartAccentNew)) { "Nexus launcher return screen accent patch did not apply" }
         gameVersion.writeText(gvText)
         launcher.writeText(launcherText)
         packageManager.writeText(packageManagerText)
+        loadingActivity.writeText(loadingActivityText)
+        restartActivity.writeText(restartActivityText)
     }
 }
 tasks.named("preBuild").configure { dependsOn(patchLeviProfileStorage) }
