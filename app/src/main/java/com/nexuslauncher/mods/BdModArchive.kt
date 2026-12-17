@@ -49,7 +49,7 @@ object BdModArchive {
      */
     @JvmStatic
     @Synchronized
-    fun import(
+    fun install(
         input: InputStream,
         modsRoot: File,
         supportedAbis: List<String>,
@@ -121,7 +121,7 @@ object BdModArchive {
 
             val manifestFile = File(stage, MANIFEST_NAME)
             require(manifestFile.isFile) { "BDMod is missing root manifest.json" }
-            require(manifestFile.length() in 2..MAX_MANIFEST_BYTES) {
+            require(manifestFile.length() in 2L..MAX_MANIFEST_BYTES) {
                 "BDMod manifest is empty or too large"
             }
 
@@ -132,11 +132,23 @@ object BdModArchive {
             require(stage.renameTo(destination)) { "Could not finalize BDMod installation" }
 
             val installedEntry = File(destination, parsed.selectedEntry)
-            return parsed.copy(
+            return Manifest(
+                id = parsed.id,
+                name = parsed.name,
+                version = parsed.version,
+                author = parsed.author,
+                description = parsed.description,
+                runtimeId = parsed.runtimeId,
+                runtimeApi = parsed.runtimeApi,
+                minecraftVersions = parsed.minecraftVersions,
+                abis = parsed.abis,
+                entrypoints = parsed.entrypoints,
+                selectedAbi = parsed.selectedAbi,
+                selectedEntry = parsed.selectedEntry,
                 entrySha256 = sha256(installedEntry),
                 installedDirectory = destination
             )
-        } catch (error: Throwable) {
+        } catch (error: Exception) {
             deleteRecursively(stage)
             throw error
         }
