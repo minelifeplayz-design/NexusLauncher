@@ -29,10 +29,10 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDirs(rootProject.file("levi-runtime/app/src/main/java"))
-            res.srcDirs(rootProject.file("levi-runtime/app/src/main/res"))
-            assets.srcDirs(rootProject.file("levi-runtime/resources"))
-            jniLibs.srcDirs(rootProject.file("levi-runtime/app/src/main/jniLibs"))
+            java.srcDir(rootProject.file("levi-runtime/app/src/main/java"))
+            res.srcDir(rootProject.file("levi-runtime/app/src/main/res"))
+            assets.srcDir(rootProject.file("levi-runtime/resources"))
+            jniLibs.srcDir(rootProject.file("levi-runtime/app/src/main/jniLibs"))
         }
     }
 
