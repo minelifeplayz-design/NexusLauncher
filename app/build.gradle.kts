@@ -4,14 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
-    namespace = "com.nexuslauncher"
+    namespace = "org.levimc.launcher"
     compileSdk = 36
     defaultConfig {
         applicationId = "com.nexuslauncher"
         minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
@@ -30,6 +30,7 @@ android {
     }
 }
 dependencies {
+    implementation(project(":levi_runtime"))
     implementation(project(":minecraft"))
     implementation(project(":pojav_controls"))
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
