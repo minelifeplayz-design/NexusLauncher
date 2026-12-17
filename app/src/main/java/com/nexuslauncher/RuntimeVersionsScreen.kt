@@ -102,10 +102,9 @@ internal fun RuntimeVersionsScreen() {
                                 }
                             }
                             override fun onRepairCompleted(success: Boolean) {
+                                if (!success) discardImportedVersion(context, version)
                                 Handler(Looper.getMainLooper()).post {
                                     busy = false
-                                    versions = activeVersions()
-                                    if (!success) discardImportedVersion(context, version)
                                     versions = activeVersions()
                                     status = if (success) {
                                         "${version.versionCode} is prepared and ready to launch."
