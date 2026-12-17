@@ -40,7 +40,7 @@ object BdModProjectCompiler {
                         val entry = zip.nextEntry ?: break
                         count++
                         require(count <= MAX_ENTRIES) { "Project contains too many files." }
-                        val path = entry.name.replace('\\\\', '/')
+                        val path = entry.name.replace('\\', '/')
                         require(!path.startsWith("/") && !path.split('/').any { it == ".." }) {
                             "Unsafe ZIP path detected: $path"
                         }
