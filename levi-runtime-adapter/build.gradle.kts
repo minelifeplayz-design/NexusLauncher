@@ -12,9 +12,9 @@ android {
         minSdk = 28
         consumerProguardFiles("consumer-rules.pro")
         ndk { abiFilters += "arm64-v8a" }
-        buildConfigField("String", "CURSEFORGE_API_KEY", "\"\\"")
+        buildConfigField("String", "CURSEFORGE_API_KEY", "\"\"")
         buildConfigField("long", "DISCORD_APPLICATION_ID", "0L")
-        buildConfigField("String", "DISCORD_LARGE_IMAGE", "\"\\"")
+        buildConfigField("String", "DISCORD_LARGE_IMAGE", "\"\"")
         buildConfigField("boolean", "SKIP_PLAY_STORE_CHECK", "false")
         buildConfigField("boolean", "IS_BETA", "false")
     }
