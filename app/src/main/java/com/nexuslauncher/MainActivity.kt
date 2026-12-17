@@ -145,7 +145,7 @@ private fun NexusApp() {
                 }
                 when (destination) {
                     Destination.Home -> HomeScreen(onVersions = { destination = Destination.Versions }, onMods = { destination = Destination.Mods })
-                    Destination.Versions -> VersionsScreen()
+                    Destination.Versions -> RuntimeVersionsScreen()
                     Destination.Mods -> ModsScreen()
                     Destination.Settings -> SettingsScreen()
                 }
