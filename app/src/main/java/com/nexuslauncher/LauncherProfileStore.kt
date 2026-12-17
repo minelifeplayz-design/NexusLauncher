@@ -33,6 +33,10 @@ object LauncherProfileStore {
     }
 
     @Synchronized
+    fun active(context: Context): LauncherProfile = list(context).firstOrNull { it.isActive }
+        ?: error("No active launcher profile.")
+
+    @Synchronized
     fun create(context: Context, name: String): LauncherProfile {
         val safeName = name.trim()
         require(safeName.isNotBlank() && safeName.length <= 40) { "Profile name must be 1–40 characters." }
