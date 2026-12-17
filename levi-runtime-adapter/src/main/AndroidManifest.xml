@@ -1,0 +1,38 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name="org.levimc.launcher.core.minecraft.MinecraftLoadingActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/MinecraftLoadingTheme"
+            android:configChanges="fontScale|density|smallestScreenSize|screenSize|uiMode|screenLayout|orientation|navigation|keyboardHidden|keyboard|touchscreen|locale|mnc|mcc" />
+        <activity
+            android:name="org.levimc.launcher.core.minecraft.MinecraftActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/AppFullScreenTheme"
+            android:configChanges="fontScale|density|smallestScreenSize|screenSize|uiMode|screenLayout|orientation|navigation|keyboardHidden|keyboard|touchscreen|locale|mnc|mcc">
+            <meta-data android:name="android.app.lib_name" android:value="preloader" />
+        </activity>
+        <activity
+            android:name="org.levimc.launcher.core.minecraft.LauncherRestartActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:launchMode="singleTask"
+            android:theme="@style/LauncherRestartTheme" />
+        <activity
+            android:name="org.levimc.launcher.ui.activities.CrashActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:launchMode="singleTask"
+            android:theme="@style/Base.Theme.FullScreen" />
+        <service
+            android:name="org.levimc.launcher.core.minecraft.MinecraftForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the user-started Minecraft runtime at foreground-process priority while backgrounded." />
+        </service>
+    </application>
+</manifest>

@@ -2,21 +2,43 @@ name: Build Nexus Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "integration/levi-runtime" ]
 permissions:
   contents: write
+concurrency:
+  group: nexus-android-build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
+      - name: Install Android NDK and CMake (retry transient SDK download failures)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMANAGER"
+          for attempt in 1 2 3; do
+            set +o pipefail
+            if yes | "$SDKMANAGER" --install "ndk;28.2.13676358" "cmake;3.22.1"; then
+              set -o pipefail
+              exit 0
+            fi
+            set -o pipefail
+            rm -rf "${ANDROID_HOME}/ndk/28.2.13676358" "${ANDROID_HOME}/cmake/3.22.1"
+            sleep 10
+          done
+          exit 1
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.13"
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Publish APK as a GitHub Release asset

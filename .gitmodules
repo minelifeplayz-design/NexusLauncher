@@ -1,0 +1,3 @@
+[submodule "levi-runtime"]
+	path = levi-runtime
+	url = https://github.com/LiteLDev/LeviLauncher-Android.git

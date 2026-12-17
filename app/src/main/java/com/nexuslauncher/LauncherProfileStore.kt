@@ -1,6 +1,7 @@
 package com.nexuslauncher
 
 import android.content.Context
+import org.levimc.launcher.util.LauncherStorage
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -15,7 +16,7 @@ data class LauncherProfile(
 )
 
 object LauncherProfileStore {
-    private fun base(context: Context) = File(context.filesDir, "profiles").apply { mkdirs() }
+    private fun base(context: Context) = LauncherStorage.getMinecraftRoot(context).apply { mkdirs() }
     private fun index(context: Context) = File(base(context), "profiles.json")
 
     @Synchronized
@@ -45,7 +46,7 @@ object LauncherProfileStore {
         val array = data.optJSONArray("profiles") ?: JSONArray()
         val id = UUID.randomUUID().toString()
         val root = File(base(context), id).apply { mkdirs() }
-        listOf("files", "cache", "databases", "mods", "versions", "worlds", "config").forEach {
+        listOf("files", "internal", "external", "data", "cache", "databases", "mods", "versions", "worlds", "config").forEach {
             File(root, it).mkdirs()
         }
         array.put(JSONObject().put("id", id).put("name", safeName).put("createdAt", System.currentTimeMillis()))
