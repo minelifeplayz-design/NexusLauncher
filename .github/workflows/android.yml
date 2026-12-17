@@ -26,9 +26,12 @@ jobs:
           SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           for attempt in 1 2 3; do
-            if "$SDKMANAGER" --install "ndk;28.2.13676358" "cmake;3.22.1"; then
+            set +o pipefail
+            if yes | "$SDKMANAGER" --install "ndk;28.2.13676358" "cmake;3.22.1"; then
+              set -o pipefail
               exit 0
             fi
+            set -o pipefail
             rm -rf "${ANDROID_HOME}/ndk/28.2.13676358" "${ANDROID_HOME}/cmake/3.22.1"
             sleep 10
           done
