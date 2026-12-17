@@ -110,6 +110,9 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
         val packageManager = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/minecraft/GamePackageManager.kt")
         val loadingActivity = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftLoadingActivity.kt")
         val restartActivity = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftProcessRestarter.kt")
+        val nativeBridge = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/util/NativeBridgeHelper.kt")
+        val nativeImageGuard = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/util/NativeImageGuard.java")
+        val leviStrings = rootProject.file("levi-runtime/app/src/main/res/values/strings.xml")
         val gameOld = """        if (isInstalled) return LauncherStorage.INSTALLED_MINECRAFT_PROFILE_ID;
         return LauncherStorage.sanitizeProfileId(directoryName);"""
         val gameNew = """        if (directoryName != null && directoryName.startsWith("nexus_")) {
@@ -136,13 +139,65 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
         var packageManagerText = packageManager.readText()
         var loadingActivityText = loadingActivity.readText()
         var restartActivityText = restartActivity.readText()
+        var nativeBridgeText = nativeBridge.readText()
+        var nativeImageGuardText = nativeImageGuard.readText()
+        var leviStringsText = leviStrings.readText()
         val loadingAccentOld = """        val configuredAccent = PersonalizationManager(this).getAccentColor()
         val accent = if (configuredAccent != 0) configuredAccent else ContextCompat.getColor(this, R.color.primary)"""
         val loadingAccentNew = """        val accent = ContextCompat.getColor(this, R.color.primary)"""
         val restartAccentOld = "        val accent = PersonalizationManager(this).getAccentColor()"
         val restartAccentNew = "        val accent = ContextCompat.getColor(this, R.color.primary)"
+        val gxLoadOld = `                try {
+                    System.loadLibrary("gxcore")
+                    gxcoreLoaded = true
+                    true
+                } catch (_: Throwable) {
+                    false
+                }`
+        val gxLoadNew = `                try {
+                    System.loadLibrary("gxcore")
+                    gxcoreLoaded = true
+                    true
+                } catch (first: Throwable) {
+                    try {
+                        val gxcore = File(getAppContext().applicationInfo.nativeLibraryDir, "libgxcore.so")
+                        if (!gxcore.isFile) throw first
+                        System.load(gxcore.absolutePath)
+                        gxcoreLoaded = true
+                        true
+                    } catch (fallback: Throwable) {
+                        gxcoreLoadError = "System.loadLibrary: ${first.javaClass.simpleName}: ${first.message}; absolute load: ${fallback.javaClass.simpleName}: ${fallback.message}"
+                        android.util.Log.e("NativeBridgeHelper", "Unable to load gxcore: $gxcoreLoadError", fallback)
+                        false
+                    }
+                }`
+        val gxFieldOld = `    @Volatile
+    private var gxcoreLoaded = false`
+        val gxFieldNew = `    @Volatile
+    private var gxcoreLoaded = false
+    @Volatile
+    private var gxcoreLoadError: String? = null
+
+    @JvmStatic
+    fun getGxCoreLoadError(): String = gxcoreLoadError ?: "No gxcore load error was recorded"`
+        val guardOld = "throw new IOException(\"Failed to load native image preparation\");"
+        val guardNew = "throw new IOException(\"Failed to load native image preparation: \" + NativeBridgeHelper.getGxCoreLoadError());"
+        val restartImportOld = "import org.levimc.launcher.ui.activities.MainActivity"
+        val restartIntentOld = "Intent(this, MainActivity::class.java)"
+        val restartIntentNew = 'Intent().setClassName(packageName, "com.nexuslauncher.MainActivity")'
+        val legacyIntentOld = "Intent(context, MainActivity::class.java)"
+        val legacyIntentNew = 'Intent().setClassName(context.packageName, "com.nexuslauncher.MainActivity")'
+        val appNameOld = '<string name="app_name">LeviLauncher</string>'
+        val appNameNew = '<string name="app_name">NexusLauncher</string>'
         if (loadingActivityText.contains(loadingAccentOld)) loadingActivityText = loadingActivityText.replace(loadingAccentOld, loadingAccentNew)
         if (restartActivityText.contains(restartAccentOld)) restartActivityText = restartActivityText.replace(restartAccentOld, restartAccentNew)
+        if (nativeBridgeText.contains(gxFieldOld)) nativeBridgeText = nativeBridgeText.replace(gxFieldOld, gxFieldNew)
+        if (nativeBridgeText.contains(gxLoadOld)) nativeBridgeText = nativeBridgeText.replace(gxLoadOld, gxLoadNew)
+        if (nativeImageGuardText.contains(guardOld)) nativeImageGuardText = nativeImageGuardText.replace(guardOld, guardNew)
+        restartActivityText = restartActivityText.replace(restartImportOld, "")
+        restartActivityText = restartActivityText.replace(restartIntentOld, restartIntentNew)
+        restartActivityText = restartActivityText.replace(legacyIntentOld, legacyIntentNew)
+        if (leviStringsText.contains(appNameOld)) leviStringsText = leviStringsText.replace(appNameOld, appNameNew)
         if (gvText.contains(gameOld)) gvText = gvText.replace(gameOld, gameNew)
         if (launcherText.contains(launcherOld)) launcherText = launcherText.replace(launcherOld, launcherNew)
         if (launcherText.contains(fakeLibOld)) launcherText = launcherText.replace(fakeLibOld, fakeLibNew)
@@ -153,11 +208,19 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
         check(packageManagerText.contains(managerNew)) { "Levi GamePackageManager native library path patch did not apply" }
         check(loadingActivityText.contains(loadingAccentNew)) { "Nexus loading screen accent patch did not apply" }
         check(restartActivityText.contains(restartAccentNew)) { "Nexus launcher return screen accent patch did not apply" }
+        check(nativeBridgeText.contains("absolute load:")) { "gxcore load diagnostics patch did not apply" }
+        check(nativeImageGuardText.contains("NativeBridgeHelper.getGxCoreLoadError()")) { "Native image guard diagnostic patch did not apply" }
+        check(!restartActivityText.contains("org.levimc.launcher.ui.activities.MainActivity")) { "Levi MainActivity reference remains in return flow" }
+        check(restartActivityText.contains("com.nexuslauncher.MainActivity")) { "Nexus return target patch did not apply" }
+        check(leviStringsText.contains(appNameNew)) { "Nexus app branding patch did not apply" }
         gameVersion.writeText(gvText)
         launcher.writeText(launcherText)
         packageManager.writeText(packageManagerText)
         loadingActivity.writeText(loadingActivityText)
         restartActivity.writeText(restartActivityText)
+        nativeBridge.writeText(nativeBridgeText)
+        nativeImageGuard.writeText(nativeImageGuardText)
+        leviStrings.writeText(leviStringsText)
     }
 }
 tasks.named("preBuild").configure { dependsOn(patchLeviProfileStorage) }
