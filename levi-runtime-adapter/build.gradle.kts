@@ -109,10 +109,21 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
         val launcher = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftLauncher.java")
         val gameOld = """        if (isInstalled) return LauncherStorage.INSTALLED_MINECRAFT_PROFILE_ID;
         return LauncherStorage.sanitizeProfileId(directoryName);"""
-        val gameNew = """        return LauncherStorage.sanitizeProfileId(directoryName);"""
+        val gameNew = """        if (directoryName != null && directoryName.startsWith("nexus_")) {
+            String profile = directoryName.substring("nexus_".length());
+            int separator = profile.lastIndexOf('_');
+            if (separator > 0) return LauncherStorage.sanitizeProfileId(profile.substring(0, separator));
+        }
+        return LauncherStorage.sanitizeProfileId(directoryName);"""
         val launcherOld = """        if (version.isInstalled) return LauncherStorage.INSTALLED_MINECRAFT_PROFILE_ID;
         return LauncherStorage.sanitizeProfileId(version.directoryName);"""
-        val launcherNew = """        return LauncherStorage.sanitizeProfileId(version.directoryName);"""
+        val launcherNew = """        String directoryName = version.directoryName;
+        if (directoryName != null && directoryName.startsWith("nexus_")) {
+            String profile = directoryName.substring("nexus_".length());
+            int separator = profile.lastIndexOf('_');
+            if (separator > 0) return LauncherStorage.sanitizeProfileId(profile.substring(0, separator));
+        }
+        return LauncherStorage.sanitizeProfileId(directoryName);"""
         var gvText = gameVersion.readText()
         var launcherText = launcher.readText()
         if (gvText.contains(gameOld)) gvText = gvText.replace(gameOld, gameNew)
