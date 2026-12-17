@@ -102,3 +102,25 @@ dependencies {
     implementation("org.simpleframework:simple-xml:2.7.1")
     implementation("com.android.billingclient:billing:8.3.0")
 }
+
+val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
+    doLast {
+        val gameVersion = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/versions/GameVersion.java")
+        val launcher = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftLauncher.java")
+        val gameOld = """        if (isInstalled) return LauncherStorage.INSTALLED_MINECRAFT_PROFILE_ID;
+        return LauncherStorage.sanitizeProfileId(directoryName);"""
+        val gameNew = """        return LauncherStorage.sanitizeProfileId(directoryName);"""
+        val launcherOld = """        if (version.isInstalled) return LauncherStorage.INSTALLED_MINECRAFT_PROFILE_ID;
+        return LauncherStorage.sanitizeProfileId(version.directoryName);"""
+        val launcherNew = """        return LauncherStorage.sanitizeProfileId(version.directoryName);"""
+        var gvText = gameVersion.readText()
+        var launcherText = launcher.readText()
+        if (gvText.contains(gameOld)) gvText = gvText.replace(gameOld, gameNew)
+        if (launcherText.contains(launcherOld)) launcherText = launcherText.replace(launcherOld, launcherNew)
+        check(gvText.contains(gameNew)) { "Levi GameVersion profile-isolation patch did not apply" }
+        check(launcherText.contains(launcherNew)) { "Levi MinecraftLauncher profile-isolation patch did not apply" }
+        gameVersion.writeText(gvText)
+        launcher.writeText(launcherText)
+    }
+}
+tasks.named("preBuild").configure { dependsOn(patchLeviProfileStorage) }
