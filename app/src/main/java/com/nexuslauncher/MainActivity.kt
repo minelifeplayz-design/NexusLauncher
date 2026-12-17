@@ -129,7 +129,7 @@ private fun HomeScreen(versions: () -> Unit, mods: () -> Unit) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Surface1).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("CURRENT INSTALLATION", color = Muted, fontSize = 10.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.Bold)
             Text("Version manager", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("Import a Minecraft APK and let Android handle installation.", color = Muted, fontSize = 12.sp)
+            Text("Use your installed game or manage separate imported versions. Imported APKs are not installed as Android apps.", color = Muted, fontSize = 12.sp)
             Button(onClick = versions, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = Red)) {
                 Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Manage versions", fontWeight = FontWeight.Bold)
             }
@@ -339,12 +339,12 @@ private fun VersionsScreen() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF66D19E)))
                     Spacer(Modifier.width(7.dp))
-                    Text("Installed separately by Android", color = Color(0xFF66D19E), fontSize = 12.sp)
+                    Text("Detected system installation", color = Color(0xFF66D19E), fontSize = 12.sp)
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = {
                         val intent = context.packageManager.getLaunchIntentForPackage(MINECRAFT_PACKAGE)
                         if (intent != null) context.startActivity(intent) else launchInfo = "Minecraft's system launch activity was not found."
-                    }) { Icon(Icons.Default.PlayArrow, null); Text("Launch") }
+                    }) { Icon(Icons.Default.OpenInNew, null); Text("Open Minecraft") }
                 }
                 HorizontalDivider(color = Surface2)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -431,7 +431,7 @@ private fun VersionsScreen() {
                     }
                 }
                 if (hasCopy) {
-                    Text("A copy is stored under Nexus private app storage for this version.", color = Color(0xFF66D19E), fontSize = 11.sp)
+                    Text("APK copy stored in Nexus private storage. Runtime preparation is still required before this version can be played.", color = Color(0xFF66D19E), fontSize = 11.sp)
                     OutlinedButton(onClick = { launchInfo = "The APK is stored by Nexus, but the Bedrock instance runtime is not integrated yet. Nexus cannot launch this imported copy at this stage." }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Launch instance")
                     }
