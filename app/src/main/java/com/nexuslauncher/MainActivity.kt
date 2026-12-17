@@ -397,24 +397,124 @@ private fun ModsScreen() {
 
 @Composable
 private fun SettingsScreen() {
-    AppPage {
-        PageHeading("Application", "Settings", "Basic launcher preferences and build information.")
-        PanelCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.ScreenRotation, tint = Crimson, contentDescription = null)
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text("Landscape layout", fontWeight = FontWeight.SemiBold)
-                    Text("Optimised for a wide launcher screen.", color = TextMuted, fontSize = 11.sp)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var profileName by remember { mutableStateOf("") }
+    var profiles by remember { mutableStateOf(LauncherProfileStore.list(context)) }
+    var compilerStatus by remember { mutableStateOf("Import a ZIP containing manifest.json, JSON definitions and optional prebuilt Android .so files.") }
+    var compiling by remember { mutableStateOf(false) }
+    var pendingBuild by remember { mutableStateOf<File?>(null) }
+    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            compiling = true
+            compilerStatus = "Checking project structure and manifest…"
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        BdModProjectCompiler.build(context, uri, displayName(context, uri))
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                Text("ON", color = Crimson, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                compiling = false
+                result.onSuccess { build ->
+                    pendingBuild = build.output
+                    compilerStatus = build.packageName + " validated. JSON files: " + build.jsonDefinitions +
+                        " · prebuilt .so: " + build.nativeLibraries + " · C/C++ sources detected: " + build.sourceFiles +
+                        ". Native sources are not compiled by this packager."
+                    // Offer a real user-selected export destination.
+                    exportLauncherHolder?.invoke(build.output.name)
+                }.onFailure { compilerStatus = "Build failed: ${it.message}" }
             }
+        }
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val source = pendingBuild
+        if (uri != null && source != null) {
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { out -> source.inputStream().use { it.copyTo(out) } }
+                            ?: error("Could not write the selected destination.")
+                    }
+                }
+                result.onSuccess { compilerStatus += "\nExported ${source.name} successfully." }
+                    .onFailure { compilerStatus += "\nExport failed: ${it.message}" }
+            }
+        }
+    }
+    SideEffect { exportLauncherHolder = { name -> exportLauncher.launch(name) } }
+
+    AppPage {
+        PageHeading("Profiles & tools", "Settings", "Separate launcher profiles and the BDMod project builder.")
+        PanelCard {
+            Text("GAME PROFILES", color = Crimson, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text("Keep launcher data separated", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Each profile gets its own private files, cache, databases, mods, versions, worlds and config folders. Minecraft does not use these folders until the in-process runtime is integrated.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = profileName,
+                    onValueChange = { profileName = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("New profile name") },
+                    singleLine = true
+                )
+                Button(
+                    onClick = {
+                        runCatching { LauncherProfileStore.create(context, profileName) }
+                            .onSuccess { profileName = ""; profiles = LauncherProfileStore.list(context) }
+                            .onFailure { compilerStatus = "Profile error: ${it.message}" }
+                    },
+                    enabled = profileName.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Crimson)
+                ) { Text("Create") }
+            }
+            profiles.forEach { profile ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(PanelRaised).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(profile.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(if (profile.isActive) "ACTIVE PROFILE" else "SEPARATE STORAGE", color = if (profile.isActive) Crimson else TextMuted, fontSize = 9.sp)
+                    }
+                    if (!profile.isActive) {
+                        TextButton(onClick = {
+                            runCatching { LauncherProfileStore.activate(context, profile.id) }
+                            profiles = LauncherProfileStore.list(context)
+                        }) { Text("Activate", color = Crimson) }
+                    }
+                }
+            }
+        }
+        PanelCard {
+            Text("BDMOD PROJECT BUILDER", color = Crimson, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text("Build a .bdmod package", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Select a project ZIP. Nexus checks the manifest, validates JSON files, blocks unsafe ZIP paths and packages prebuilt Android libraries and project files into a .bdmod archive.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+            Button(
+                onClick = { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
+                enabled = !compiling,
+                colors = ButtonDefaults.buttonColors(containerColor = Crimson)
+            ) {
+                Icon(Icons.Default.Archive, null); Spacer(Modifier.width(8.dp)); Text(if (compiling) "Building…" else "Import project ZIP")
+            }
+            if (compiling) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Crimson)
+            Text(compilerStatus, color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+            if (pendingBuild != null) {
+                OutlinedButton(onClick = { exportLauncher.launch(pendingBuild!!.name) }) {
+                    Icon(Icons.Default.FileDownload, null); Spacer(Modifier.width(8.dp)); Text("Export .bdmod")
+                }
+            }
+        }
+        PanelCard {
+            Text("NATIVE COMPILER STATUS", color = Crimson, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text("Prebuilt .so packaging is supported. C/C++ compilation is not yet available on-device.", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("The next compiler stage requires an Android NDK/LLVM toolchain and ABI-specific build configuration. This screen will not claim that source files were compiled when they were only packaged.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
         }
         PanelCard {
             Text("ABOUT NEXUS", color = Crimson, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             Text("NexusLauncher 0.2.0", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("Android launcher foundation. Installed Minecraft can be opened externally. Imported APKs and BDMods can be stored, but the isolated game runtime and native mod injection are not yet implemented.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+            Text("Isolated launcher profiles and BDMod ZIP validation/packaging are in progress. The Minecraft in-process runtime and engine injection remain separate unfinished integrations.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }
+
+private var exportLauncherHolder: ((String) -> Unit)? = null
