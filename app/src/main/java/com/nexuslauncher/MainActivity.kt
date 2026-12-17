@@ -39,6 +39,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import org.levimc.launcher.core.minecraft.MinecraftLauncher
 import org.levimc.launcher.core.versions.GameVersion
+import org.levimc.launcher.util.LauncherStorage
 
 private val Ink = Color(0xFF0B0C10)
 private val Panel = Color(0xFF15171D)
@@ -215,11 +216,12 @@ private fun HomeScreen(onVersions: () -> Unit, onMods: () -> Unit) {
                     onClick = {
                         runCatching {
                             val packageInfo = context.packageManager.getPackageInfo(GAME_PACKAGE, PackageManager.GET_META_DATA)
+                            val profileId = LauncherProfileStore.active(context).id
                             val gameVersion = GameVersion(
-                                LauncherProfileStore.active(context).id,
+                                profileId,
                                 "Installed Minecraft",
                                 packageInfo.versionName ?: "unknown",
-                                null,
+                                LauncherStorage.getVersionDir(context, profileId),
                                 true,
                                 GAME_PACKAGE,
                                 MinecraftLauncher.getRuntimeAbi()
