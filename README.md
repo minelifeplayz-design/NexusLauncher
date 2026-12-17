@@ -1,36 +1,48 @@
 # NexusLauncher
 
-NexusLauncher is an independent Android launcher project for Minecraft: Bedrock Edition. Its interface and product identity are Nexus; selected Android runtime components are being ported from LeviLauncher-Android under the Apache License 2.0.
+NexusLauncher is an independent Android launcher project for Minecraft: Bedrock Edition. It uses a custom Kotlin + Jetpack Compose interface with a dark crimson theme and landscape-first navigation.
 
-## Current foundation
+## Current app foundation
 
-- Kotlin + Jetpack Compose application with a dark crimson visual theme.
-- Landscape-first launcher orientation.
-- Android 9+ / ARM64 target, matching the current upstream Bedrock runtime requirements.
-- Home, Versions, Mods and Settings navigation.
-- Early APK file-import UI. **Importing currently stores and inspects an APK; it does not yet launch the imported game.**
+- Home, Versions, Mods and Settings screens.
+- Landscape launcher orientation.
+- Android 9+ (API 28+) and ARM64 target.
+- Detects an existing Minecraft package (`com.mojang.minecraftpe`) and can open that installed app.
+- Imports a single official Minecraft APK into Nexus private storage and checks its package identity and SHA-256 fingerprint.
+- Keeps imported APK copies in separate version folders.
 
-## Runtime integration plan
+## Important runtime status
 
-The next engineering milestone is to port the required LeviLauncher Android runtime components into Nexus rather than launching Minecraft through Android's package installer. This includes APK/split-package import, per-version instance storage, native-library extraction and preparation, the preloader, and the in-process Minecraft activity. Each imported game build will have an isolated instance directory and its own metadata.
+**The current build does not yet run Minecraft inside NexusLauncher.** The installed-game action currently opens the normal Minecraft app as a separate Android app. Imported APKs are stored and inspected, but cannot yet be launched.
 
-The runtime port must preserve upstream copyright and attribution notices. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [docs/LEVI_RUNTIME_PORT.md](docs/LEVI_RUNTIME_PORT.md).
+To match LeviLauncher, Nexus needs the upstream Android runtime port: the trusted Google Play game source, in-process preloader, native library preparation, game activity/surface integration, and per-instance storage. This is a substantial native Android integration, not just an Android intent or APK parser.
 
-## Important Minecraft requirement
+The intended UX is:
+1. Detect the official Google Play Minecraft installation and list it as the default instance.
+2. Open that installed game through the Nexus runtime (not an external launcher intent).
+3. Import other official APKs, including supported split APK sets, without installing each version through Android's package installer.
+4. Prepare each imported instance's native libraries and isolated game data.
+5. Launch the selected instance in landscape inside Nexus.
+6. Add BDMods / BDRes and the Nexus native mod loader after reliable game launch works.
 
-NexusLauncher does not provide Minecraft or a game licence. The upstream Android runtime requires a legitimate Google Play Minecraft installation on the device as its trusted/licensed base. Other official APK versions can then be imported and run as managed instances without installing every version as a separate Android app. See the [upstream Android project](https://github.com/LiteLDev/LeviLauncher-Android) and its [Android setup guide](https://docs.levimc.org/LeviLauncher/android/).
+## Minecraft ownership and compatibility
+
+Nexus does not distribute Minecraft or bypass its licence. The current upstream LeviLauncher Android runtime requires an ARM64 device running Android 9+ and a licensed Google Play copy of Minecraft Bedrock Edition 1.21.80 or later. Imported APK versions are additional managed instances; the supported Google Play installation remains required.
+
+## Upstream code and attribution
+
+Selected runtime components are intended to be ported from [LeviLauncher Android](https://github.com/LiteLDev/LeviLauncher-Android), under Apache License 2.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [docs/LEVI_RUNTIME_PORT.md](docs/LEVI_RUNTIME_PORT.md).
 
 ## Build
 
-Requires JDK 17 and Gradle 8.9. Run:
+Requires JDK 17 and Gradle 8.9:
 
 ```bash
 gradle assembleDebug
 ```
 
-GitHub Actions builds a debug APK on pushes to `main` and on manual workflow dispatch. The runtime integration branch is developed separately until the first successful end-to-end launch test.
+GitHub Actions builds a debug APK on pushes to `main` and manual workflow dispatch. The runtime integration branch is not yet a playable launcher.
 
-## Upstream
+## Project status
 
-- LeviLauncher Android: https://github.com/LiteLDev/LeviLauncher-Android
-- Upstream licence: Apache License 2.0
+Nexus is an early foundation. No release should be described as capable of launching imported versions in-process until the native runtime is ported and tested on a real ARM64 Android device.
