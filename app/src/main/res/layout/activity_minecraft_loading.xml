@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#09090D"
+    android:paddingStart="30dp"
+    android:paddingEnd="30dp"
+    android:paddingTop="22dp"
+    android:paddingBottom="22dp"
+    tools:context=".core.minecraft.MinecraftLoadingActivity">
+
+    <ImageView
+        android:id="@+id/minecraftLaunchLogo"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
+        android:contentDescription="Nexus Launcher"
+        android:src="@mipmap/ic_launcher"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <TextView
+        android:id="@+id/minecraftLaunchTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="15dp"
+        android:text="NEXUS"
+        android:textColor="#FFF5F6"
+        android:textSize="23sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.16"
+        app:layout_constraintStart_toEndOf="@id/minecraftLaunchLogo"
+        app:layout_constraintTop_toTopOf="@id/minecraftLaunchLogo"
+        app:layout_constraintBottom_toTopOf="@id/minecraftLaunchSubtitle" />
+
+    <TextView
+        android:id="@+id/minecraftLaunchSubtitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="15dp"
+        android:text="BEDROCK RUNTIME"
+        android:textColor="#FF5268"
+        android:textSize="10sp"
+        android:letterSpacing="0.18"
+        app:layout_constraintStart_toEndOf="@id/minecraftLaunchLogo"
+        app:layout_constraintTop_toBottomOf="@id/minecraftLaunchTitle"
+        app:layout_constraintBottom_toBottomOf="@id/minecraftLaunchLogo" />
+
+    <TextView
+        android:id="@+id/minecraftLaunchStatus"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:text="Preparing Minecraft"
+        android:textColor="#FFF5F6"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/minecraftLaunchLogo" />
+
+    <ProgressBar
+        android:id="@+id/minecraftLaunchProgress"
+        style="@android:style/Widget.ProgressBar.Horizontal"
+        android:layout_width="0dp"
+        android:layout_height="6dp"
+        android:layout_marginTop="13dp"
+        android:indeterminate="false"
+        android:max="100"
+        android:progress="0"
+        android:progressTint="#FF263F"
+        android:progressBackgroundTint="#3B1A22"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/minecraftLaunchStatus" />
+
+    <TextView
+        android:id="@+id/minecraftLaunchDetail"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="9dp"
+        android:minHeight="18dp"
+        android:textColor="#A99BA0"
+        android:textSize="12sp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/minecraftLaunchProgress"
+        tools:text="Loading native libraries" />
+
+    <TextView
+        android:id="@+id/minecraftLaunchLogTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:text="LAUNCH DIAGNOSTICS"
+        android:textColor="#FF5268"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.14"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/minecraftLaunchDetail" />
+
+    <ScrollView
+        android:id="@+id/minecraftLaunchLogScroll"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="9dp"
+        android:background="#121218"
+        android:padding="13dp"
+        android:scrollbars="vertical"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/minecraftLaunchLogTitle"
+        app:layout_constraintBottom_toTopOf="@id/minecraftLaunchReturn">
+
+        <TextView
+            android:id="@+id/minecraftLaunchLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:lineSpacingExtra="3dp"
+            android:textColor="#E9DDE0"
+            android:textSize="11sp" />
+    </ScrollView>
+
+    <Button
+        android:id="@+id/minecraftLaunchReturn"
+        android:layout_width="wrap_content"
+        android:layout_height="46dp"
+        android:layout_marginTop="12dp"
+        android:backgroundTint="#FF263F"
+        android:minWidth="170dp"
+        android:text="RETURN TO NEXUS"
+        android:textAllCaps="false"
+        android:textColor="#FFFFFF"
+        android:textStyle="bold"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/minecraftLaunchLogScroll"
+        tools:visibility="visible" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
