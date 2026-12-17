@@ -1,0 +1,102 @@
+plugins {
+    id("com.android.library")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "org.levimc.launcher"
+    compileSdk = 36
+    ndkVersion = "28.2.13676358"
+
+    defaultConfig {
+        minSdk = 28
+        consumerProguardFiles("consumer-rules.pro")
+        ndk { abiFilters += "arm64-v8a" }
+        buildConfigField("String", "CURSEFORGE_API_KEY", "\"\\\"\\\"")
+        buildConfigField("long", "DISCORD_APPLICATION_ID", "0L")
+        buildConfigField("String", "DISCORD_LARGE_IMAGE", "\"\\\"\\\"")
+        buildConfigField("boolean", "SKIP_PLAY_STORE_CHECK", "false")
+        buildConfigField("boolean", "IS_BETA", "false")
+    }
+
+    buildFeatures {
+        buildConfig = true
+        viewBinding = true
+        prefab = true
+    }
+
+    sourceSets {
+        getByName("main") {
+            java.srcDirs("levi-runtime/app/src/main/java")
+            res.srcDirs("levi-runtime/app/src/main/res")
+            assets.srcDirs("levi-runtime/resources")
+            jniLibs.srcDirs("levi-runtime/app/src/main/jniLibs")
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("levi-runtime/app/src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            excludes += setOf("**/libMediaDecoders_Android.so", "**/libmaesdk.so")
+            keepDebugSymbols += setOf("**/libpreloader.so", "**/libgxcore.so", "**/libinbuiltmods.so")
+        }
+        resources {
+            excludes += setOf("META-INF/DEPENDENCIES", "META-INF/AL2.0", "META-INF/LGPL2.1", "META-INF/*.kotlin_module", "DebugProbesKt.bin")
+            pickFirsts += setOf("META-INF/INDEX.LIST", "META-INF/io.netty.versions.properties")
+        }
+    }
+}
+
+dependencies {
+    implementation(project(":minecraft"))
+    implementation(project(":pojav_controls"))
+    implementation("org.commonmark:commonmark:0.24.0")
+    implementation("org.commonmark:commonmark-ext-gfm-tables:0.24.0")
+    implementation("org.commonmark:commonmark-ext-gfm-strikethrough:0.24.0")
+    implementation("org.commonmark:commonmark-ext-autolink:0.24.0")
+    implementation("com.github.RaphiMC:MinecraftAuth:main-SNAPSHOT")
+    implementation("net.lenni0451.commons:httpclient:1.9.2")
+    implementation("net.lenni0451.commons:gson:1.9.2")
+    implementation(platform("com.google.firebase:firebase-bom:34.14.0"))
+    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-crashlytics")
+    implementation("com.google.firebase:firebase-crashlytics-ndk")
+    implementation("com.google.firebase:firebase-messaging")
+    implementation("androidx.core:core-splashscreen:1.2.0")
+    implementation("androidx.appcompat:appcompat:1.7.1")
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
+    implementation("androidx.constraintlayout:constraintlayout:2.2.1")
+    implementation("com.google.android.material:material:1.13.0")
+    implementation("com.google.code.gson:gson:2.13.2")
+    implementation("androidx.preference:preference-ktx:1.2.1")
+    implementation("androidx.games:games-activity:4.4.2")
+    implementation("com.squareup.okhttp3:okhttp:5.3.2")
+    implementation("androidx.dynamicanimation:dynamicanimation:1.1.0")
+    implementation("androidx.browser:browser:1.9.0")
+    implementation("com.github.RadiantByte:xCrash:3.1.2")
+    implementation("com.google.android.gms:play-services-games-v2:21.0.0")
+    implementation("com.github.bumptech.glide:glide:5.0.5")
+    implementation("com.madgag.spongycastle:core:1.58.0.0")
+    implementation("com.madgag.spongycastle:pkix:1.54.0.0")
+    implementation("com.madgag.spongycastle:prov:1.58.0.0")
+    implementation("org.apache.httpcomponents:httpclient:4.5.14")
+    implementation("org.simpleframework:simple-xml:2.7.1")
+    implementation("com.android.billingclient:billing:8.3.0")
+}
