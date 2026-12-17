@@ -67,10 +67,8 @@ class BdModProfileStore(private val profilesRoot: File) {
         require(modId.matches(MOD_ID)) { "Invalid BDMod id" }
         val current = load(profileId)
         val old = current.mods[modId] ?: ModState(false, emptyMap(), null)
-        val modules = old.modules.mapValues { (_, state) ->
-            state.copy(enabled = enabled && (state.enabled || state.required))
-        }
-        save(current.copy(mods = current.mods + (modId to old.copy(enabled = enabled, modules = modules))))
+        // Preserve optional-module choices when the whole package is toggled off/on.
+        save(current.copy(mods = current.mods + (modId to old.copy(enabled = enabled))))
     }
 
     /** Caller supplies validated dependency metadata from the installed manifest. */
