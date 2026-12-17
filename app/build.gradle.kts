@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
-    namespace = "org.levimc.launcher"
+    namespace = "com.nexuslauncher"
     compileSdk = 36
     defaultConfig {
         applicationId = "com.nexuslauncher"
