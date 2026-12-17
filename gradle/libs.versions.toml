@@ -48,7 +48,7 @@ firebase-iid = { module = "com.google.firebase:firebase-iid", version.ref = "fir
 firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebase-messaging" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 httpclient = { module = "org.apache.httpcomponents:httpclient", version.ref = "httpclient" }
-material = { module = "com.google.android.material:material", version.ref = "1.13.0" }
+material = { module = "com.google.android.material:material", version.ref = "material" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 pkix = { module = "com.madgag.spongycastle:pkix", version.ref = "pkix" }
 prov = { module = "com.madgag.spongycastle:prov", version.ref = "core" }
