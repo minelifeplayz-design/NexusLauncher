@@ -217,7 +217,7 @@ private fun HomeScreen(onVersions: () -> Unit, onMods: () -> Unit) {
                         runCatching {
                             val packageInfo = context.packageManager.getPackageInfo(GAME_PACKAGE, PackageManager.GET_META_DATA)
                             val gameVersion = GameVersion(
-                                "installed",
+                                LauncherProfileStore.active(context).id,
                                 "Installed Minecraft",
                                 packageInfo.versionName ?: "unknown",
                                 null,
