@@ -27,16 +27,16 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDirs("levi-runtime/app/src/main/java")
-            res.srcDirs("levi-runtime/app/src/main/res")
-            assets.srcDirs("levi-runtime/resources")
-            jniLibs.srcDirs("levi-runtime/app/src/main/jniLibs")
+            java.srcDirs(rootProject.file("levi-runtime/app/src/main/java"))
+            res.srcDirs(rootProject.file("levi-runtime/app/src/main/res"))
+            assets.srcDirs(rootProject.file("levi-runtime/resources"))
+            jniLibs.srcDirs(rootProject.file("levi-runtime/app/src/main/jniLibs"))
         }
     }
 
     externalNativeBuild {
         cmake {
-            path = file("levi-runtime/app/src/main/cpp/CMakeLists.txt")
+            path = rootProject.file("levi-runtime/app/src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
         }
     }
