@@ -107,6 +107,7 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
     doLast {
         val gameVersion = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/versions/GameVersion.java")
         val launcher = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftLauncher.java")
+        val packageManager = rootProject.file("levi-runtime/app/src/main/java/org/levimc/launcher/core/minecraft/GamePackageManager.kt")
         val gameOld = """        if (isInstalled) return LauncherStorage.INSTALLED_MINECRAFT_PROFILE_ID;
         return LauncherStorage.sanitizeProfileId(directoryName);"""
         val gameNew = """        if (directoryName != null && directoryName.startsWith("nexus_")) {
@@ -124,14 +125,24 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
             if (separator > 0) return LauncherStorage.sanitizeProfileId(profile.substring(0, separator));
         }
         return LauncherStorage.sanitizeProfileId(directoryName);"""
+        val fakeLibOld = "File dstLibDir = getRuntimeLibAbiDir(context, getStorageProfileId(version), getRuntimeAbi());"
+        val fakeLibNew = "File dstLibDir = getRuntimeLibAbiDir(context, version.directoryName, getRuntimeAbi());"
+        val managerOld = "MinecraftLauncher.getStorageProfileId(version)"
+        val managerNew = "if (version.isInstalled) MinecraftLauncher.getStorageProfileId(version) else version.directoryName"
         var gvText = gameVersion.readText()
         var launcherText = launcher.readText()
+        var packageManagerText = packageManager.readText()
         if (gvText.contains(gameOld)) gvText = gvText.replace(gameOld, gameNew)
         if (launcherText.contains(launcherOld)) launcherText = launcherText.replace(launcherOld, launcherNew)
+        if (launcherText.contains(fakeLibOld)) launcherText = launcherText.replace(fakeLibOld, fakeLibNew)
+        if (packageManagerText.contains(managerOld)) packageManagerText = packageManagerText.replace(managerOld, managerNew)
         check(gvText.contains(gameNew)) { "Levi GameVersion profile-isolation patch did not apply" }
         check(launcherText.contains(launcherNew)) { "Levi MinecraftLauncher profile-isolation patch did not apply" }
+        check(launcherText.contains(fakeLibNew)) { "Levi imported native library path patch did not apply" }
+        check(packageManagerText.contains(managerNew)) { "Levi GamePackageManager native library path patch did not apply" }
         gameVersion.writeText(gvText)
         launcher.writeText(launcherText)
+        packageManager.writeText(packageManagerText)
     }
 }
 tasks.named("preBuild").configure { dependsOn(patchLeviProfileStorage) }
