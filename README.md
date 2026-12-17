@@ -31,7 +31,7 @@ Nexus does not distribute Minecraft or bypass its licence. The current upstream 
 
 ## BDMod foundation
 
-Nexus now has a proposed v1 `.bdmod` archive specification and a safe ZIP importer/validator that stages packages, rejects unsafe paths and oversized archives, checks runtime/ABI entrypoints, and fingerprints the selected native library. This importer does not execute native code; the Nexus native runtime and in-game loader are still separate work. See [BDMod format](docs/BDMOD_FORMAT.md) and [LeviLauncher native loading analysis](docs/LEVIPACK_TECHNICAL_ANALYSIS.md).
+Nexus now has a proposed v1 `.bdmod` archive specification and a safe ZIP importer/validator that stages packages, rejects unsafe paths and oversized archives, checks runtime/ABI entrypoints, and fingerprints the selected native library. This importer does not execute native code; the Nexus native runtime and in-game loader are still separate work. See [BDMod format](docs/BDMOD_FORMAT.md), [full BDMod runtime architecture](docs/BDMOD_ARCHITECTURE.md), [manifest JSON Schema](docs/schemas/bdmod-v1.schema.json), and [LeviLauncher native loading analysis](docs/LEVIPACK_TECHNICAL_ANALYSIS.md).
 
 ## Upstream code and attribution
 
