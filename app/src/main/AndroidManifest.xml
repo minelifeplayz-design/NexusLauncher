@@ -38,6 +38,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- XAL browser handlers are declared by the Minecraft runtime module. -->
+        <!--
         <activity
             android:name="com.microsoft.xal.browser.IntentHandler"
             android:exported="true"
@@ -53,6 +55,7 @@
         <activity android:name="com.microsoft.xal.browser.BrowserLaunchActivity" android:exported="false" android:launchMode="singleTask" />
         <activity android:name="com.microsoft.xal.browser.WebKitWebViewController" android:exported="false" android:launchMode="singleTask" />
         <activity android:name="org.levimc.launcher.ui.activities.IntentHandler" android:exported="false" android:launchMode="singleTask" />
+        -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
