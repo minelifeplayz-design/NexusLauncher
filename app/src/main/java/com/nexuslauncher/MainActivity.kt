@@ -268,7 +268,7 @@ private fun VersionsScreen() {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("Choose an APK you are licensed to use. Nexus will copy it into private storage.") }
     var busy by remember { mutableStateOf(false) }
-    var imported by remember { mutableStateOf(File(context.filesDir, "versions").listFiles()?.filter { it.isDirectory }?.map { it.name } ?: emptyList()) }
+    var imported by remember { mutableStateOf(File(context.filesDir, "versions").listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             busy = true
