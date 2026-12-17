@@ -1,42 +1,39 @@
 # NexusLauncher
 
-NexusLauncher is an Android-native, landscape-first Minecraft Bedrock companion launcher built with Kotlin and Jetpack Compose. The current foundation uses a dark charcoal interface with a crimson accent.
+NexusLauncher is a landscape-first Android launcher for Minecraft Bedrock Edition, with a charcoal and crimson interface.
 
-## Current foundation
+## Integrated game runtime
 
-- Landscape-first navigation with Home, Versions, BDMods, and Settings.
-- Detects an Android-installed Minecraft Bedrock package and can open its normal Android launch activity.
-- Imports a single Minecraft APK into Nexus private storage after checking its package identity.
-- Imports `.bdmod` packages into Nexus private storage for organisation.
-- Responsive navigation rail for wide screens and bottom navigation for narrow screens.
-- GitHub Actions builds a debug APK and publishes it as a GitHub Release asset (not an Actions artifact).
+Nexus uses the open-source [LeviLauncher-Android](https://github.com/LiteLDev/LeviLauncher-Android) runtime (Apache License 2.0), pinned as a recursive Git submodule. The launcher starts LeviLauncher's internal loading activity and Minecraft activity inside the Nexus app process; it does not hand the Play button off to Minecraft's external launcher activity.
 
-## Important implementation boundaries
+- Launches the official Minecraft Bedrock app already installed on the device.
+- Imports a single compatible ARM64 Minecraft APK into an isolated Nexus version directory, extracts its native libraries with LeviLauncher's version manager, and offers an in-app Play action.
+- Redirects game files, databases, cache, and data to the selected Nexus profile. Imported-version native libraries remain version-scoped.
+- Includes LeviLauncher's Android activities, authentication dependencies, native preloader, CMake projects, and Pojav controls module.
 
-This is a launcher foundation, not a completed alternate Minecraft runtime.
+## Requirements and boundaries
 
-- Imported Minecraft APKs are stored only; they are **not playable through Nexus yet**.
-- Nexus currently opens the already-installed Minecraft app externally. It does not host Minecraft in-process.
-- BDMod packages are stored only; native module loading, Minecraft engine registration, global activation, and injection are **not implemented**.
-- Split APK sets and XAPK files are not supported by the importer.
-- No account/cloud sync is included.
-
-These boundaries are shown in the app so the interface does not claim unfinished functionality.
-
-## Requirements
-
-- Minimum Android version: Android 8.0 (API 26).
-- Android build: JDK 17 and Gradle 8.9.
-- App module: `app`.
+- Android 9 or later (API 28+), ARM64 device (`arm64-v8a`).
+- A licensed Google Play Minecraft Bedrock installation is required by LeviLauncher's Play Store validation, including when launching an imported version.
+- Runtime compatibility follows LeviLauncher's supported Minecraft versions (1.21.80 or later at the pinned upstream revision).
+- The importer currently accepts a single APK containing `lib/arm64-v8a/libminecraftpe.so`. Split APK sets, `.apks`, and XAPK imports are not supported.
+- Nexus `.bdmod` packages can be imported and stored, but Nexus's own `.bdmod` native module loader, engine registration, global activation, and custom-dimension integration are not yet connected to LeviLauncher's mod runtime.
+- CI verifies Android compilation and APK packaging. It does not replace testing on a real ARM64 device with a licensed Minecraft installation.
 
 ## Build
 
-Pushing to `main` triggers `.github/workflows/android.yml`. A successful run creates a prerelease on the repository's Releases page with the debug APK attached.
-
-The APK is a debug build, not a release-signed distribution package. Configure secure release signing before public distribution.
-
-For a local build, run:
+Clone with submodules because the runtime and its native dependencies are included as submodules:
 
 ```bash
+git clone --recurse-submodules https://github.com/minelifeplayz-design/NexusLauncher.git
+cd NexusLauncher
 gradle assembleDebug
 ```
+
+Build requirements: JDK 21, Gradle 8.13, Android SDK 36, NDK 28.2.13676358, and CMake 3.22.1. GitHub Actions installs the native toolchain and publishes each successful debug APK as a prerelease asset.
+
+The generated APK is a debug build, not a release-signed distribution package. Configure secure release signing before public distribution.
+
+## Third-party attribution
+
+The LeviLauncher-Android source and runtime integration are licensed under Apache License 2.0. The upstream license is included in the APK assets at `third_party_licenses/LEVI_LAUNCHER_LICENSE.txt`.
