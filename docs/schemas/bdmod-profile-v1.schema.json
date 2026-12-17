@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nexuslauncher.dev/schemas/bdmod-profile-v1.json",
+  "title": "Nexus BDMod global profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profile_version", "id", "name", "mods"],
+  "properties": {
+    "profile_version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "mods": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["enabled", "modules"],
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "modules": {
+            "type": "object",
+            "propertyNames": { "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+            "additionalProperties": { "type": "boolean" }
+          },
+          "config": { "type": "string", "maxLength": 240 }
+        }
+      }
+    }
+  }
+}
