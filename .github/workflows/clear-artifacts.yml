@@ -1,0 +1,27 @@
+name: Clear all Actions artifacts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  clear-artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete every existing workflow artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t artifact_ids < <(gh api --paginate "repos/${GH_REPO}/actions/artifacts?per_page=100" --jq '.artifacts[].id')
+          echo "Found ${#artifact_ids[@]} workflow artifacts."
+          for artifact_id in "${artifact_ids[@]}"; do
+            gh api --silent --method DELETE "repos/${GH_REPO}/actions/artifacts/${artifact_id}"
+            echo "Deleted artifact ${artifact_id}"
+          done
+          echo "Finished. Deleted ${#artifact_ids[@]} artifacts."
