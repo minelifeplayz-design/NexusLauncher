@@ -404,6 +404,24 @@ private fun SettingsScreen() {
     var compilerStatus by remember { mutableStateOf("Import a ZIP containing manifest.json, JSON definitions and optional prebuilt Android .so files.") }
     var compiling by remember { mutableStateOf(false) }
     var pendingBuild by remember { mutableStateOf<File?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val source = pendingBuild
+        if (uri != null && source != null) {
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            source.inputStream().use { it.copyTo(out) }
+                        } ?: error("Could not write the selected destination.")
+                    }
+                }
+                result.onSuccess { compilerStatus += "\nExported ${source.name} successfully." }
+                    .onFailure { compilerStatus += "\nExport failed: ${it.message}" }
+            }
+        }
+    }
+
     val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             compiling = true
@@ -420,28 +438,11 @@ private fun SettingsScreen() {
                     compilerStatus = build.packageName + " validated. JSON files: " + build.jsonDefinitions +
                         " · prebuilt .so: " + build.nativeLibraries + " · C/C++ sources detected: " + build.sourceFiles +
                         ". Native sources are not compiled by this packager."
-                    // Offer a real user-selected export destination.
-                    exportLauncherHolder?.invoke(build.output.name)
+                    exportLauncher.launch(build.output.name)
                 }.onFailure { compilerStatus = "Build failed: ${it.message}" }
             }
         }
     }
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        val source = pendingBuild
-        if (uri != null && source != null) {
-            scope.launch {
-                val result = runCatching {
-                    withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out -> source.inputStream().use { it.copyTo(out) } }
-                            ?: error("Could not write the selected destination.")
-                    }
-                }
-                result.onSuccess { compilerStatus += "\nExported ${source.name} successfully." }
-                    .onFailure { compilerStatus += "\nExport failed: ${it.message}" }
-            }
-        }
-    }
-    SideEffect { exportLauncherHolder = { name -> exportLauncher.launch(name) } }
 
     AppPage {
         PageHeading("Profiles & tools", "Settings", "Separate launcher profiles and the BDMod project builder.")
@@ -450,13 +451,7 @@ private fun SettingsScreen() {
             Text("Keep launcher data separated", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text("Each profile gets its own private files, cache, databases, mods, versions, worlds and config folders. Minecraft does not use these folders until the in-process runtime is integrated.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = profileName,
-                    onValueChange = { profileName = it },
-                    modifier = Modifier.weight(1f),
-                    label = { Text("New profile name") },
-                    singleLine = true
-                )
+                OutlinedTextField(value = profileName, onValueChange = { profileName = it }, modifier = Modifier.weight(1f), label = { Text("New profile name") }, singleLine = true)
                 Button(
                     onClick = {
                         runCatching { LauncherProfileStore.create(context, profileName) }
@@ -468,10 +463,7 @@ private fun SettingsScreen() {
                 ) { Text("Create") }
             }
             profiles.forEach { profile ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(PanelRaised).padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(PanelRaised).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(profile.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         Text(if (profile.isActive) "ACTIVE PROFILE" else "SEPARATE STORAGE", color = if (profile.isActive) Crimson else TextMuted, fontSize = 9.sp)
@@ -489,11 +481,7 @@ private fun SettingsScreen() {
             Text("BDMOD PROJECT BUILDER", color = Crimson, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
             Text("Build a .bdmod package", fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text("Select a project ZIP. Nexus checks the manifest, validates JSON files, blocks unsafe ZIP paths and packages prebuilt Android libraries and project files into a .bdmod archive.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
-            Button(
-                onClick = { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
-                enabled = !compiling,
-                colors = ButtonDefaults.buttonColors(containerColor = Crimson)
-            ) {
+            Button(onClick = { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }, enabled = !compiling, colors = ButtonDefaults.buttonColors(containerColor = Crimson)) {
                 Icon(Icons.Default.Archive, null); Spacer(Modifier.width(8.dp)); Text(if (compiling) "Building…" else "Import project ZIP")
             }
             if (compiling) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Crimson)
@@ -516,5 +504,3 @@ private fun SettingsScreen() {
         }
     }
 }
-
-private var exportLauncherHolder: ((String) -> Unit)? = null
