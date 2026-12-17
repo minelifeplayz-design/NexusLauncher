@@ -284,3 +284,19 @@ Dependencies should specify package ID and version range. Resolve a directed acy
 ## 13. Critical feasibility boundary
 
 Bedrock resource/behavior packs have documented content mechanisms, but arbitrary native registration of new engine items, blocks, entity components or internal systems is not automatically available merely because a launcher can load a `.so`. Those features require real engine integration points, and some may be unavailable or change between Minecraft builds. The SDK must expose only capabilities that have been implemented and tested for each supported version. Never market a registry as working based only on a manifest or header declaration.
+
+
+---
+
+## 14. Revised JSON-first v1 direction
+
+The detailed authoring contract is now defined in [BDMOD_DEVELOPER_SPEC.md](BDMOD_DEVELOPER_SPEC.md). That specification supersedes the earlier single-library examples in sections 3–9 above wherever they conflict.
+
+The canonical v1 direction is:
+- JSON-first definitions for items, blocks, entities, components, systems, dimensions, biomes, world generation, recipes, loot, effects, UI and configuration.
+- Zero or more native modules per package. A module is a separate ABI-specific shared library with its own ID, dependencies, load order and activation state.
+- Data-only, native-only and hybrid package kinds.
+- Global launcher profiles that apply enabled mods to every world launched with that profile; activation is not stored as a per-world toggle.
+- Capability negotiation against the exact Bedrock build. A declared registry is not implemented until a tested game bridge exists.
+
+The current archive importer remains an early implementation and does not yet parse this complete contract. The current profile store and JSON catalog are launcher-side foundations; neither injects definitions into Minecraft. See the developer specification's implementation boundary and conformance checklist before claiming runtime support.
