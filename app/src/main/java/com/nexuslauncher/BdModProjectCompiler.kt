@@ -65,9 +65,8 @@ object BdModProjectCompiler {
                 }
             } ?: error("Android could not open the selected ZIP.")
 
-            val manifestPath = files.keys.firstOrNull {
-                it == "manifest.json" || it.endsWith("/manifest.json")
-            } ?: error("manifest.json is missing.")
+            val manifestPath = "manifest.json"
+            require(files.containsKey(manifestPath)) { "manifest.json must be at the ZIP root." }
             val manifestBytes = files[manifestPath] ?: error("Manifest could not be read.")
             val manifest = JSONObject(manifestBytes.toString(Charsets.UTF_8))
             val id = manifest.optString("id").trim()
@@ -76,8 +75,20 @@ object BdModProjectCompiler {
             require(id.matches(Regex("[a-z0-9][a-z0-9._-]{2,127}"))) {
                 "Manifest 'id' must be a namespaced lowercase identifier (3–128 characters)."
             }
+            require(manifest.optString("format") == "nexus-bdmod") { "Unsupported manifest format. Expected nexus-bdmod." }
+            require(manifest.optInt("format_version", -1) == 1) { "Unsupported BDMod format_version. Expected 1." }
             require(name.isNotBlank()) { "Manifest 'name' is required." }
             require(version.isNotBlank()) { "Manifest 'version' is required." }
+            val declaredLibraries = mutableSetOf<String>()
+            val modules = manifest.optJSONObject("entrypoints")?.optJSONArray("modules")
+            if (modules != null) {
+                for (i in 0 until modules.length()) {
+                    val module = modules.optJSONObject(i) ?: error("Invalid module at index $i.")
+                    val libraries = module.optJSONObject("libraries") ?: continue
+                    val arm64 = libraries.optString("arm64-v8a")
+                    if (arm64.isNotBlank()) declaredLibraries += arm64
+                }
+            }
 
             val jsonFiles = files.filterKeys { it.endsWith(".json", true) }
             jsonFiles.forEach { (path, bytes) ->
@@ -94,9 +105,13 @@ object BdModProjectCompiler {
                     it.endsWith(".cpp", true) || it.endsWith(".cxx", true)
             }
             native.forEach { path ->
-                require(path.contains("arm64-v8a") || path.startsWith("native/") || path.startsWith("modules/")) {
-                    "Native library must be stored under an ABI/module folder: $path"
+                require(path.contains("arm64-v8a")) { "Only arm64-v8a Android libraries are supported: $path" }
+                if (declaredLibraries.isNotEmpty()) {
+                    require(path in declaredLibraries) { "Native library is not declared by manifest modules: $path" }
                 }
+            }
+            declaredLibraries.forEach { path ->
+                require(path in files) { "Manifest references a missing native library: $path" }
             }
             val outputDir = File(context.filesDir, "bdmod-builds").apply { mkdirs() }
             val safeName = displayName.substringBeforeLast(".").replace(Regex("[^A-Za-z0-9._-]"), "_")
