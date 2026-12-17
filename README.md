@@ -29,6 +29,10 @@ The intended UX is:
 
 Nexus does not distribute Minecraft or bypass its licence. The current upstream LeviLauncher Android runtime requires an ARM64 device running Android 9+ and a licensed Google Play copy of Minecraft Bedrock Edition 1.21.80 or later. Imported APK versions are additional managed instances; the supported Google Play installation remains required.
 
+## BDMod foundation
+
+Nexus now has a proposed v1 `.bdmod` archive specification and a safe ZIP importer/validator that stages packages, rejects unsafe paths and oversized archives, checks runtime/ABI entrypoints, and fingerprints the selected native library. This importer does not execute native code; the Nexus native runtime and in-game loader are still separate work. See [BDMod format](docs/BDMOD_FORMAT.md) and [LeviLauncher native loading analysis](docs/LEVIPACK_TECHNICAL_ANALYSIS.md).
+
 ## Upstream code and attribution
 
 Selected runtime components are intended to be ported from [LeviLauncher Android](https://github.com/LiteLDev/LeviLauncher-Android), under Apache License 2.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [docs/LEVI_RUNTIME_PORT.md](docs/LEVI_RUNTIME_PORT.md).
