@@ -23,6 +23,11 @@ android {
         }
     }
     buildFeatures { compose = true }
+    packaging {
+        resources {
+            excludes += setOf("META-INF/DEPENDENCIES")
+        }
+    }
 }
 dependencies {
     implementation(project(":minecraft"))
