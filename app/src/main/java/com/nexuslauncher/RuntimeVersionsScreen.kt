@@ -33,7 +33,9 @@ internal fun RuntimeVersionsScreen() {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Import a single ARM64 Minecraft Bedrock APK.") }
-    var versions by remember { mutableStateOf(VersionManager.get(context).customVersions.toList()) }
+    val activeProfileId = LauncherProfileStore.active(context).id
+    fun activeVersions() = VersionManager.get(context).customVersions.filter { it.directoryName.startsWith("nexus_${activeProfileId}_") }
+    var versions by remember { mutableStateOf(activeVersions()) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -96,7 +98,7 @@ internal fun RuntimeVersionsScreen() {
                             override fun onRepairCompleted(success: Boolean) {
                                 Handler(Looper.getMainLooper()).post {
                                     busy = false
-                                    versions = VersionManager.get(context).customVersions.toList()
+                                    versions = activeVersions()
                                     status = if (success) {
                                         "${version.versionCode} is prepared and ready to launch."
                                     } else {
@@ -142,7 +144,7 @@ internal fun RuntimeVersionsScreen() {
                     Text(version.versionCode, color = Color.LightGray)
                 }
                 Button(
-                    onClick = { MinecraftLauncher(context as Activity).launch(Intent(), version) },
+                    onClick = { VersionManager.get(context).selectVersion(version); MinecraftLauncher(context as Activity).launch(Intent(), version) },
                     enabled = !busy
                 ) { Text("PLAY") }
             }
