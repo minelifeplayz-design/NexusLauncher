@@ -31,7 +31,7 @@ Nexus does not distribute Minecraft or bypass its licence. The current upstream 
 
 ## BDMod foundation
 
-Nexus now has a proposed v1 `.bdmod` archive specification and a safe ZIP importer/validator that stages packages, rejects unsafe paths and oversized archives, checks runtime/ABI entrypoints, and fingerprints the selected native library. This importer does not execute native code; the Nexus native runtime and in-game loader are still separate work. See [BDMod format](docs/BDMOD_FORMAT.md), [full BDMod runtime architecture](docs/BDMOD_ARCHITECTURE.md), [manifest JSON Schema](docs/schemas/bdmod-v1.schema.json), and [LeviLauncher native loading analysis](docs/LEVIPACK_TECHNICAL_ANALYSIS.md).
+Nexus now has a proposed v1 `.bdmod` archive specification and a safe ZIP importer/validator that stages packages, rejects unsafe paths and oversized archives, checks runtime/ABI entrypoints, and fingerprints the selected native library. This importer does not execute native code; the Nexus native runtime and in-game loader are still separate work. See the [BDMod format](docs/BDMOD_FORMAT.md), [complete developer specification](docs/BDMOD_DEVELOPER_SPEC.md), [runtime architecture](docs/BDMOD_ARCHITECTURE.md), [manifest JSON Schema](docs/schemas/bdmod-v1.schema.json), [global profile schema](docs/schemas/bdmod-profile-v1.schema.json), and [LeviLauncher native loading analysis](docs/LEVIPACK_TECHNICAL_ANALYSIS.md). A first global profile persistence class is present at `app/src/main/java/com/nexuslauncher/mods/BdModProfileStore.kt`; it is not yet wired into the UI or game runtime.
 
 ## Upstream code and attribution
 
