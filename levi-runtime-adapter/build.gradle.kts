@@ -17,6 +17,8 @@ android {
         buildConfigField("String", "DISCORD_LARGE_IMAGE", "\"\"")
         buildConfigField("boolean", "SKIP_PLAY_STORE_CHECK", "false")
         buildConfigField("boolean", "IS_BETA", "false")
+        buildConfigField("String", "VERSION_NAME", "\"0.3.0\"")
+        buildConfigField("int", "VERSION_CODE", "3")
     }
 
     buildFeatures {
