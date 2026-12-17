@@ -167,7 +167,7 @@ val patchLeviProfileStorage = tasks.register("patchLeviProfileStorage") {
                         true
                     } catch (fallback: Throwable) {
                         gxcoreLoadError = "System.loadLibrary: ${first.javaClass.simpleName}: ${first.message}; absolute load: ${fallback.javaClass.simpleName}: ${fallback.message}"
-                        android.util.Log.e("NativeBridgeHelper", "Unable to load gxcore: $gxcoreLoadError", fallback)
+                        android.util.Log.e("NativeBridgeHelper", "Unable to load gxcore: ${'gxcoreLoadError", fallback)}gxcoreLoadError", fallback)
                         false
                     }
                 }`
