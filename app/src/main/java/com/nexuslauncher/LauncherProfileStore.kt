@@ -16,7 +16,7 @@ data class LauncherProfile(
 )
 
 object LauncherProfileStore {
-    private fun base(context: Context) = File(LauncherStorage.getMinecraftRoot(context), "profiles").apply { mkdirs() }
+    private fun base(context: Context) = LauncherStorage.getMinecraftRoot(context).apply { mkdirs() }
     private fun index(context: Context) = File(base(context), "profiles.json")
 
     @Synchronized
