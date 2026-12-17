@@ -1,6 +1,9 @@
 package com.nexuslauncher
 
 import android.content.Context
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -35,6 +38,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import org.levimc.launcher.core.minecraft.MinecraftLauncher
+import org.levimc.launcher.core.versions.GameVersion
 
 private val Ink = Color(0xFF0B0C10)
 private val Panel = Color(0xFF15171D)
@@ -209,10 +214,33 @@ private fun HomeScreen(onVersions: () -> Unit, onMods: () -> Unit) {
                 Text("A clean home for your Minecraft Bedrock setup.", color = TextMuted, fontSize = 13.sp)
                 Button(
                     onClick = {
-                        val launch = context.packageManager.getLaunchIntentForPackage(GAME_PACKAGE)
-                        if (launch != null) {
-                            runCatching { context.startActivity(launch) }.onFailure { message = "Could not open Minecraft: ${it.message}" }
-                        } else message = "Minecraft is not installed as an Android app on this device."
+                        runCatching {
+                            val packageInfo = context.packageManager.getPackageInfo(GAME_PACKAGE, PackageManager.GET_META_DATA)
+                            val gameVersion = GameVersion(
+                                "installed",
+                                "Installed Minecraft",
+                                packageInfo.versionName ?: "unknown",
+                                null,
+                                true,
+                                GAME_PACKAGE,
+                                Build.SUPPORTED_ABIS.joinToString(",")
+                            ).apply {
+                                // Keep game data inside Nexus-owned profile storage.
+                                versionIsolation = true
+                            }
+                            MinecraftLauncher(context as Activity).launch(
+                                Intent(),
+                                gameVersion,
+                                object : MinecraftLauncher.LaunchCallback {
+                                    override fun onLaunchStarted() {
+                                        message = "Starting Minecraft inside Nexus Launcher…"
+                                    }
+                                    override fun onLaunchFailed(e: Exception) {
+                                        message = "Minecraft launch failed: ${e.message ?: e.javaClass.simpleName}"
+                                    }
+                                }
+                            )
+                        }.onFailure { message = "Could not prepare Minecraft: ${it.message}" }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Crimson),
                     shape = RoundedCornerShape(12.dp),
@@ -222,7 +250,7 @@ private fun HomeScreen(onVersions: () -> Unit, onMods: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Text("PLAY INSTALLED MINECRAFT", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
-                Text("This opens the official installed app. Imported APKs are stored separately and are not launchable yet.", color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                Text("Nexus prepares the installed Play Store game and starts its runtime inside this app. Imported APK versions still need their version-install pipeline.", color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PanelCard {
