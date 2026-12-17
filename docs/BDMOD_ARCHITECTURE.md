@@ -77,7 +77,7 @@ Illustrative future manifest (the current importer accepts the native subset):
   "author": "Example Author",
   "description": "Example native and content extension.",
   "kind": "native",
-  "runtime": { "id": "nexus-runtime", "api": 1 },
+  "runtime": { "id": "nexus-preloader", "api": 1 },
   "minecraft": {
     "versions": ["1.21.*"],
     "edition": "bedrock"
