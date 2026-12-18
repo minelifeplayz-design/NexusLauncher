@@ -25,6 +25,11 @@ android {
     }
     buildFeatures { compose = true }
     packaging {
+        jniLibs {
+            // Extract native libraries into nativeLibraryDir so Android's linker
+            // can resolve transitive DT_NEEDED dependencies such as libdiscord_partner_sdk.so.
+            useLegacyPackaging = true
+        }
         resources {
             excludes += setOf("META-INF/DEPENDENCIES")
         }
