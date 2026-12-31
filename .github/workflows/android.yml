@@ -108,6 +108,8 @@ jobs:
               else:
                   print("ModNativeLoader compatibility pattern absent; leaving source unchanged.")
           PY
+          echo "MainActivity.kt compile context:"
+          sed -n '195,207p' "$PROJECT_DIR/app/src/main/java/com/nexuslauncher/MainActivity.kt" || true
           echo "NEXUS_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
