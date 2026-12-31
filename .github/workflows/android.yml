@@ -26,6 +26,18 @@ jobs:
           PROJECT_DIR="$RUNNER_TEMP/nexus-source/NexusLauncher"
           test -s "$PROJECT_DIR/settings.gradle.kts"
           test -s "$PROJECT_DIR/app/build.gradle.kts"
+          # Android's compile-time java.nio.file.Files API may not expose readString().
+          # Keep the archive unchanged and apply a source-compatible read at build time.
+          python3 - "$PROJECT_DIR/nexus-loader/src/main/java/dev/nexus/loader/JavaModHost.java" <<'PY'
+          import pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          old = "Files.readString(meta.toPath())"
+          new = "new String(Files.readAllBytes(meta.toPath()), java.nio.charset.StandardCharsets.UTF_8)"
+          if old not in source:
+              raise SystemExit("Expected JavaModHost Files.readString call was not found; refusing to patch an unknown source version.")
+          path.write_text(source.replace(old, new), encoding="utf-8")
+          PY
           echo "NEXUS_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
