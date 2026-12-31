@@ -36,18 +36,18 @@ jobs:
           echo "Using source archive: $ARCHIVE"
           mkdir -p "$RUNNER_TEMP/nexus-source"
           unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/nexus-source"
-          # Support both Kotlin-DSL and Groovy-DSL Gradle projects.
-          mapfile -t PROJECT_CANDIDATES < <(find "$RUNNER_TEMP/nexus-source" -type f \\( -path '*/app/build.gradle.kts' -o -path '*/app/build.gradle' \\) -print | while IFS= read -r app_build; do
-            case "$app_build" in
-              */app/build.gradle.kts) printf '%s\\n' "${app_build%/app/build.gradle.kts}" ;;
-              */app/build.gradle) printf '%s\\n' "${app_build%/app/build.gradle}" ;;
-            esac
+          # Locate the app module by its Gradle build file, regardless of the
+          # archive's outer folder name or whether it uses Groovy/Kotlin DSL.
+          mapfile -t PROJECT_CANDIDATES < <(find "$RUNNER_TEMP/nexus-source" -type f -name 'build.gradle*' -print | while IFS= read -r build_file; do
+            if [ "$(basename "$(dirname "$build_file")")" = "app" ]; then
+              dirname "$(dirname "$build_file")"
+            fi
           done | sort -u)
           if [ "${#PROJECT_CANDIDATES[@]}" -ne 1 ]; then
-            echo "Could not identify exactly one Android Gradle project in the uploaded ZIP." >&2
-            echo "Gradle files found:" >&2
-            find "$RUNNER_TEMP/nexus-source" -maxdepth 8 -type f \\( -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \\) -print >&2
-            echo "Top-level extracted entries:" >&2
+            echo "Could not identify exactly one Android app module in the uploaded ZIP." >&2
+            echo "All Gradle build files found:" >&2
+            find "$RUNNER_TEMP/nexus-source" -type f -name 'build.gradle*' -print >&2
+            echo "Archive root entries:" >&2
             find "$RUNNER_TEMP/nexus-source" -mindepth 1 -maxdepth 2 -print >&2
             exit 1
           fi
