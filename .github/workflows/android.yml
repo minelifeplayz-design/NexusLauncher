@@ -26,6 +26,28 @@ jobs:
           PROJECT_DIR="$RUNNER_TEMP/nexus-source/NexusLauncher"
           test -s "$PROJECT_DIR/settings.gradle.kts"
           test -s "$PROJECT_DIR/app/build.gradle.kts"
+          # The uploaded ZIP omits two native dependency trees that are required by CMake.
+          # Restore the exact upstream revisions used by the checked-out LeviLauncher runtime.
+          CPP_DIR="$PROJECT_DIR/runtime/cpp"
+          if [ ! -f "$CPP_DIR/libHttpClient/Build/libHttpClient.Android/CMakeLists.txt" ]; then
+            rm -rf "$RUNNER_TEMP/libHttpClient"
+            git clone --filter=blob:none --no-checkout https://github.com/microsoft/libHttpClient.git "$RUNNER_TEMP/libHttpClient"
+            git -C "$RUNNER_TEMP/libHttpClient" checkout f8ae1d9cf931d9d55542865eee395adca5bdbe41
+            git -C "$RUNNER_TEMP/libHttpClient" submodule update --init --recursive
+            rm -rf "$CPP_DIR/libHttpClient"
+            mv "$RUNNER_TEMP/libHttpClient" "$CPP_DIR/libHttpClient"
+          fi
+          if [ ! -f "$CPP_DIR/worldtools/vendor/zstd/build/cmake/CMakeLists.txt" ]; then
+            rm -rf "$RUNNER_TEMP/levi-deps"
+            git clone --filter=blob:none --no-checkout https://github.com/LiteLDev/LeviLauncher-Android.git "$RUNNER_TEMP/levi-deps"
+            git -C "$RUNNER_TEMP/levi-deps" sparse-checkout init --cone
+            git -C "$RUNNER_TEMP/levi-deps" sparse-checkout set app/src/main/cpp/worldtools/vendor/zstd
+            git -C "$RUNNER_TEMP/levi-deps" checkout b2be0e4bf9c44631a24d595f4c900ffed12e637c
+            mkdir -p "$CPP_DIR/worldtools/vendor/zstd/build"
+            cp -a "$RUNNER_TEMP/levi-deps/app/src/main/cpp/worldtools/vendor/zstd/build/cmake" "$CPP_DIR/worldtools/vendor/zstd/build/"
+          fi
+          test -f "$CPP_DIR/libHttpClient/Build/libHttpClient.Android/CMakeLists.txt"
+          test -f "$CPP_DIR/worldtools/vendor/zstd/build/cmake/CMakeLists.txt"
           # Android's compile-time java.nio.file.Files API may not expose readString().
           # Keep the archive unchanged and apply a source-compatible read at build time.
           python3 - "$PROJECT_DIR/nexus-loader/src/main/java/dev/nexus/loader/JavaModHost.java" <<'PY'
