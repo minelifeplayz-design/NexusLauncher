@@ -60,7 +60,7 @@ jobs:
               raise SystemExit("Expected JavaModHost Files.readString call was not found; refusing to patch an unknown source version.")
           path.write_text(source.replace(old, new), encoding="utf-8")
           # Files.writeString() is also unavailable at the Android compile API level.
-          native_loader = path.parents[5] / "runtime/java/org/levimc/launcher/core/mods/ModNativeLoader.java"
+          native_loader = path.parents[7] / "runtime/java/org/levimc/launcher/core/mods/ModNativeLoader.java"
           loader_source = native_loader.read_text(encoding="utf-8")
           old_write = 'Files.writeString(new File(cacheDir, "last_loading_mod.txt").toPath(), text + "\\n");'
           new_write = 'Files.write(new File(cacheDir, "last_loading_mod.txt").toPath(), (text + "\\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));'
