@@ -19,13 +19,33 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="nexuslauncher-source (1).zip"
-          test -s "$ARCHIVE"
+          # Accept the current upload name and older numbered upload names.
+          if [ -s "nexuslauncher-source.zip" ]; then
+            ARCHIVE="nexuslauncher-source.zip"
+          elif [ -s "nexuslauncher-source (1).zip" ]; then
+            ARCHIVE="nexuslauncher-source (1).zip"
+          else
+            mapfile -t ARCHIVES < <(find . -maxdepth 1 -type f -name '*.zip' -print)
+            if [ "${#ARCHIVES[@]}" -ne 1 ] || [ ! -s "${ARCHIVES[0]}" ]; then
+              echo "Expected exactly one non-empty source ZIP in the repository root." >&2
+              printf 'Found: %s\\n' "${ARCHIVES[@]}" >&2
+              exit 1
+            fi
+            ARCHIVE="${ARCHIVES[0]}"
+          fi
+          echo "Using source archive: $ARCHIVE"
           mkdir -p "$RUNNER_TEMP/nexus-source"
           unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/nexus-source"
-          PROJECT_DIR="$RUNNER_TEMP/nexus-source/NexusLauncher"
-          test -s "$PROJECT_DIR/settings.gradle.kts"
-          test -s "$PROJECT_DIR/app/build.gradle.kts"
+          mapfile -t PROJECT_CANDIDATES < <(find "$RUNNER_TEMP/nexus-source" -type f -name settings.gradle.kts -printf '%h\\n' | while IFS= read -r settings_dir; do
+            if [ -s "$settings_dir/app/build.gradle.kts" ]; then printf '%s\\n' "$settings_dir"; fi
+          done)
+          if [ "${#PROJECT_CANDIDATES[@]}" -ne 1 ]; then
+            echo "Could not identify exactly one Gradle Android project in the uploaded ZIP." >&2
+            printf 'Candidates: %s\\n' "${PROJECT_CANDIDATES[@]}" >&2
+            exit 1
+          fi
+          PROJECT_DIR="${PROJECT_CANDIDATES[0]}"
+          echo "Detected project directory: $PROJECT_DIR"
           # The uploaded ZIP omits two native dependency trees that are required by CMake.
           # Restore the exact upstream revisions used by the checked-out LeviLauncher runtime.
           CPP_DIR="$PROJECT_DIR/runtime/cpp"
@@ -50,23 +70,33 @@ jobs:
           test -f "$CPP_DIR/worldtools/vendor/zstd/build/cmake/CMakeLists.txt"
           # Android's compile-time java.nio.file.Files API may not expose readString().
           # Keep the archive unchanged and apply a source-compatible read at build time.
-          python3 - "$PROJECT_DIR/nexus-loader/src/main/java/dev/nexus/loader/JavaModHost.java" <<'PY'
+          python3 - "$PROJECT_DIR" <<'PY'
           import pathlib, sys
-          path = pathlib.Path(sys.argv[1])
-          source = path.read_text(encoding="utf-8")
-          old = "Files.readString(meta.toPath())"
-          new = "new String(Files.readAllBytes(meta.toPath()), java.nio.charset.StandardCharsets.UTF_8)"
-          if old not in source:
-              raise SystemExit("Expected JavaModHost Files.readString call was not found; refusing to patch an unknown source version.")
-          path.write_text(source.replace(old, new), encoding="utf-8")
-          # Files.writeString() is also unavailable at the Android compile API level.
-          native_loader = path.parents[7] / "runtime/java/org/levimc/launcher/core/mods/ModNativeLoader.java"
-          loader_source = native_loader.read_text(encoding="utf-8")
-          old_write = 'Files.writeString(new File(cacheDir, "last_loading_mod.txt").toPath(), text + "\\n");'
-          new_write = 'Files.write(new File(cacheDir, "last_loading_mod.txt").toPath(), (text + "\\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));'
-          if old_write not in loader_source:
-              raise SystemExit("Expected ModNativeLoader Files.writeString call was not found; refusing to patch an unknown source version.")
-          native_loader.write_text(loader_source.replace(old_write, new_write), encoding="utf-8")
+          root = pathlib.Path(sys.argv[1])
+
+          # Apply compatibility replacements only when the corresponding legacy call exists.
+          # Newer source archives may already contain compatible code or use a different implementation.
+          java_host = root / "nexus-loader/src/main/java/dev/nexus/loader/JavaModHost.java"
+          if java_host.is_file():
+              source = java_host.read_text(encoding="utf-8")
+              old = "Files.readString(meta.toPath())"
+              new = "new String(Files.readAllBytes(meta.toPath()), java.nio.charset.StandardCharsets.UTF_8)"
+              if old in source:
+                  java_host.write_text(source.replace(old, new), encoding="utf-8")
+                  print("Patched JavaModHost Files.readString compatibility.")
+              else:
+                  print("JavaModHost compatibility pattern absent; leaving source unchanged.")
+
+          native_loader = root / "runtime/java/org/levimc/launcher/core/mods/ModNativeLoader.java"
+          if native_loader.is_file():
+              loader_source = native_loader.read_text(encoding="utf-8")
+              old_write = 'Files.writeString(new File(cacheDir, "last_loading_mod.txt").toPath(), text + "\\n");'
+              new_write = 'Files.write(new File(cacheDir, "last_loading_mod.txt").toPath(), (text + "\\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));'
+              if old_write in loader_source:
+                  native_loader.write_text(loader_source.replace(old_write, new_write), encoding="utf-8")
+                  print("Patched ModNativeLoader Files.writeString compatibility.")
+              else:
+                  print("ModNativeLoader compatibility pattern absent; leaving source unchanged.")
           PY
           echo "NEXUS_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
