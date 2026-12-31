@@ -108,6 +108,19 @@ jobs:
               else:
                   print("ModNativeLoader compatibility pattern absent; leaving source unchanged.")
           PY
+          # Adapt a Result-returning launch callback to Compose's Unit callback contract.
+          python3 - "$PROJECT_DIR/app/src/main/java/com/nexuslauncher/MainActivity.kt" <<'PY'
+          import pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          old = "onClick = launchGame,"
+          new = "onClick = { launchGame(); Unit },"
+          count = source.count(old)
+          if count != 1:
+              raise SystemExit(f"Expected exactly one launchGame callback, found {count}; refusing an unsafe patch.")
+          path.write_text(source.replace(old, new, 1), encoding="utf-8")
+          print("Patched launchGame callback return type for Compose.")
+          PY
           echo "MainActivity.kt compile context:"
           sed -n '195,207p' "$PROJECT_DIR/app/src/main/java/com/nexuslauncher/MainActivity.kt" || true
           echo "NEXUS_PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
